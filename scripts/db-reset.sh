@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuild the database and apply every lecture's migrations in number order.
+# Rebuild the databases and apply every lecture's migrations in number order.
 # Docker runs the lecture*/init/ files listed in compose.yaml on the empty database.
 #
 #   sh scripts/db-reset.sh        init scripts + every migration
@@ -33,3 +33,8 @@ for file in $migrations; do
     echo "== applying $file"
     docker compose exec -T postgres psql -U mobility -d mobility -v ON_ERROR_STOP=1 < "$file"
 done
+
+# down -v also removed the MongoDB volume, so load the lecture 5 fixture again.
+# MSYS_NO_PATHCONV stops Git Bash on Windows from rewriting the container path.
+echo "== loading the lecture 5 MongoDB fixture"
+MSYS_NO_PATHCONV=1 docker compose exec -T mongo mongosh --quiet --file /scripts/lecture05/reset.js

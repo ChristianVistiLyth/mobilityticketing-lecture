@@ -22,3 +22,19 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+  # Lecture 5: read model for journey search. Postgres is still the source of truth.
+  mongo:
+    image: mongo:8.0
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mobility-mongo:/data/db
+      - ./lecture05/mongodb:/scripts/lecture05:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.runCommand({ping:1}).ok ? 0 : 1)"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+volumes:
+  mobility-mongo:
