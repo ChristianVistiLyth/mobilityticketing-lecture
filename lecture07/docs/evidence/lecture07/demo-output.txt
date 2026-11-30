@@ -1,0 +1,251 @@
+
+######## Small fixture: lazy baseline and live board
+Restored lab07: four routes, nine trips, no bookings or snapshots.
+{
+  "Strategy": "baseline",
+  "FromUtc": "2026-10-23T06:00:00Z",
+  "ToUtc": "2026-10-23T07:00:00Z",
+  "Rows": [
+    {
+      "RouteId": "R1",
+      "RouteName": "City Loop",
+      "ScheduledTripCount": 2,
+      "NextDepartureUtc": "2026-10-23T06:00:00Z"
+    },
+    {
+      "RouteId": "R2",
+      "RouteName": "Campus Line",
+      "ScheduledTripCount": 2,
+      "NextDepartureUtc": "2026-10-23T06:10:00Z"
+    },
+    {
+      "RouteId": "R3",
+      "RouteName": "Airport Express",
+      "ScheduledTripCount": 0,
+      "NextDepartureUtc": null
+    },
+    {
+      "RouteId": "R4",
+      "RouteName": "Harbour Shuttle",
+      "ScheduledTripCount": 0,
+      "NextDepartureUtc": null
+    }
+  ],
+  "ExecutedReadCommands": 5,
+  "MaterializedRoutes": 4,
+  "MaterializedTrips": 9,
+(SQL: docs/evidence/lecture07/sql/baseline-4-routes.sql)
+{
+  "Strategy": "live",
+  "FromUtc": "2026-10-23T06:00:00Z",
+  "ToUtc": "2026-10-23T07:00:00Z",
+  "Rows": [
+    {
+      "RouteId": "R1",
+      "RouteName": "City Loop",
+      "ScheduledTripCount": 2,
+      "NextDepartureUtc": "2026-10-23T06:00:00Z"
+    },
+    {
+      "RouteId": "R2",
+      "RouteName": "Campus Line",
+      "ScheduledTripCount": 2,
+      "NextDepartureUtc": "2026-10-23T06:10:00Z"
+    },
+    {
+      "RouteId": "R3",
+      "RouteName": "Airport Express",
+      "ScheduledTripCount": 0,
+      "NextDepartureUtc": null
+    },
+    {
+      "RouteId": "R4",
+      "RouteName": "Harbour Shuttle",
+      "ScheduledTripCount": 0,
+      "NextDepartureUtc": null
+    }
+  ],
+  "ExecutedReadCommands": 1,
+  "MaterializedRoutes": 0,
+  "MaterializedTrips": 0,
+(SQL: docs/evidence/lecture07/sql/live-4-routes.sql)
+
+######## Check sequence
+Published
+{
+  "Status": "Booked",
+  "Receipt": {
+    "RequestId": "campus-1",
+    "TripId": "T201",
+    "BookedAtUtc": "2026-11-30T09:26:10.783616Z"
+  }
+}
+{
+  "Status": "AlreadyBooked",
+  "Receipt": {
+    "RequestId": "campus-1",
+    "TripId": "T201",
+    "BookedAtUtc": "2026-11-30T09:26:10.783616Z"
+  }
+}
+Cancelled
+Renamed
+{
+  "Status": "Cancelled",
+  "Receipt": null
+}
+
+exit code: 2
+{
+  "Strategy": "live",
+  "FromUtc": "2026-10-23T06:00:00Z",
+  "ToUtc": "2026-10-23T07:00:00Z",
+  "Rows": [
+    {
+      "RouteId": "R1",
+      "RouteName": "City Ring",
+      "ScheduledTripCount": 1,
+      "NextDepartureUtc": "2026-10-23T06:20:00Z"
+    },
+    {
+      "RouteId": "R2",
+      "RouteName": "Campus Line",
+      "ScheduledTripCount": 2,
+      "NextDepartureUtc": "2026-10-23T06:10:00Z"
+    },
+    {
+      "RouteId": "R3",
+      "RouteName": "Airport Express",
+      "ScheduledTripCount": 0,
+      "NextDepartureUtc": null
+    },
+    {
+      "RouteId": "R4",
+      "RouteName": "Harbour Shuttle",
+      "ScheduledTripCount": 0,
+      "NextDepartureUtc": null
+    }
+  ],
+  "ExecutedReadCommands": 1,
+  "MaterializedRoutes": 0,
+  "MaterializedTrips": 0,
+(SQL: docs/evidence/lecture07/sql/live-after-changes.sql)
+Snapshot morning, published 2026-11-30T09:25:55.8752870Z
+{
+  "Strategy": "snapshot",
+  "FromUtc": "2026-10-23T06:00:00Z",
+  "ToUtc": "2026-10-23T07:00:00Z",
+  "Rows": [
+    {
+      "RouteId": "R1",
+      "RouteName": "City Loop",
+      "ScheduledTripCount": 2,
+      "NextDepartureUtc": "2026-10-23T06:00:00Z"
+    },
+    {
+      "RouteId": "R2",
+      "RouteName": "Campus Line",
+      "ScheduledTripCount": 2,
+      "NextDepartureUtc": "2026-10-23T06:10:00Z"
+    },
+    {
+      "RouteId": "R3",
+      "RouteName": "Airport Express",
+      "ScheduledTripCount": 0,
+      "NextDepartureUtc": null
+    },
+    {
+      "RouteId": "R4",
+      "RouteName": "Harbour Shuttle",
+      "ScheduledTripCount": 0,
+      "NextDepartureUtc": null
+    }
+  ],
+  "ExecutedReadCommands": 1,
+  "MaterializedRoutes": 0,
+  "MaterializedTrips": 0,
+(SQL: docs/evidence/lecture07/sql/snapshot-morning.sql)
+Published
+Snapshot revised, published 2026-11-30T09:27:20.0583630Z
+{
+  "Strategy": "snapshot",
+  "FromUtc": "2026-10-23T06:00:00Z",
+  "ToUtc": "2026-10-23T07:00:00Z",
+  "Rows": [
+    {
+      "RouteId": "R1",
+      "RouteName": "City Ring",
+      "ScheduledTripCount": 1,
+      "NextDepartureUtc": "2026-10-23T06:20:00Z"
+    },
+    {
+      "RouteId": "R2",
+      "RouteName": "Campus Line",
+      "ScheduledTripCount": 2,
+      "NextDepartureUtc": "2026-10-23T06:10:00Z"
+    },
+    {
+      "RouteId": "R3",
+      "RouteName": "Airport Express",
+      "ScheduledTripCount": 0,
+      "NextDepartureUtc": null
+    },
+    {
+      "RouteId": "R4",
+      "RouteName": "Harbour Shuttle",
+      "ScheduledTripCount": 0,
+      "NextDepartureUtc": null
+    }
+  ],
+  "ExecutedReadCommands": 1,
+  "MaterializedRoutes": 0,
+  "MaterializedTrips": 0,
+(SQL: docs/evidence/lecture07/sql/snapshot-revised.sql)
+
+######## Retry and conflict for a plan ID
+AlreadyPublished
+Snapshot 'morning' belongs to another time window.
+
+exit code: 1
+
+######## Large fixture: 200 routes and 100,000 trips
+Restored lab07: four routes, nine trips, no bookings or snapshots.
+Loaded 200 routes and 100,000 trips after a fresh reset.
+  "Strategy": "baseline",
+  "ExecutedReadCommands": 201,
+  "MaterializedRoutes": 200,
+  "MaterializedTrips": 100000,
+(SQL: docs/evidence/lecture07/sql/baseline-200-routes.sql)
+  "Strategy": "live",
+  "ExecutedReadCommands": 1,
+  "MaterializedRoutes": 0,
+  "MaterializedTrips": 0,
+(SQL: docs/evidence/lecture07/sql/live-200-routes.sql)
+
+######## Plan of the live query on the large fixture
+                                                                                                           QUERY PLAN                                                                                                           
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using routes_pkey on routes r (actual time=0.094..41.250 rows=200 loops=1)
+   SubPlan 1
+     ->  Aggregate (actual time=0.190..0.190 rows=1 loops=200)
+           ->  Index Only Scan using trips_route_window on trips t (actual time=0.015..0.176 rows=231 loops=200)
+                 Index Cond: ((route_id = r.id) AND (scheduled_departure_utc >= '2026-10-23 06:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-23 07:00:00+00'::timestamp with time zone))
+                 Filter: (status = 'Scheduled'::text)
+                 Rows Removed by Filter: 19
+                 Heap Fetches: 50017
+   SubPlan 3
+     ->  Result (actual time=0.014..0.014 rows=1 loops=200)
+           InitPlan 2
+             ->  Limit (actual time=0.013..0.013 rows=1 loops=200)
+                   ->  Index Only Scan using trips_route_window on trips t0 (actual time=0.013..0.013 rows=1 loops=200)
+                         Index Cond: ((route_id = r.id) AND (scheduled_departure_utc >= '2026-10-23 06:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-23 07:00:00+00'::timestamp with time zone))
+                         Filter: (status = 'Scheduled'::text)
+                         Rows Removed by Filter: 0
+                         Heap Fetches: 213
+ Planning Time: 0.868 ms
+ Execution Time: 41.368 ms
+(19 rows)
+
+
+######## Back to the small fixture
+Restored lab07: four routes, nine trips, no bookings or snapshots.
