@@ -1,0 +1,43 @@
+== 1. The chosen index, LIMIT NULL for R-0 (the whole day)
+                                                                                                                        QUERY PLAN                                                                                                                        
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=3.010..3.154 rows=991 loops=1)
+   Sort Key: scheduled_departure_utc, id
+   Sort Method: quicksort  Memory: 79kB
+   Buffers: shared hit=850
+   ->  Bitmap Heap Scan on trips (actual time=0.327..2.578 rows=991 loops=1)
+         Recheck Cond: ((route_id = 'R-0'::text) AND (scheduled_departure_utc >= '2026-10-23 00:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-24 00:00:00+00'::timestamp with time zone) AND (status = 'Scheduled'::text))
+         Heap Blocks: exact=836
+         Buffers: shared hit=844
+         ->  Bitmap Index Scan on trips_route_scheduled_departure_idx (actual time=0.202..0.203 rows=991 loops=1)
+               Index Cond: ((route_id = 'R-0'::text) AND (scheduled_departure_utc >= '2026-10-23 00:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-24 00:00:00+00'::timestamp with time zone))
+               Buffers: shared hit=8
+ Planning:
+   Buffers: shared hit=129
+ Planning Time: 0.691 ms
+ Execution Time: 3.274 ms
+(15 rows)
+
+== 2. The same index without id, inside a rolled-back transaction, R-7 LIMIT 20
+BEGIN
+DROP INDEX
+CREATE INDEX
+                                                                                                         QUERY PLAN                                                                                                          
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.138..0.143 rows=20 loops=1)
+   Buffers: shared hit=24 read=3
+   ->  Incremental Sort (actual time=0.137..0.139 rows=20 loops=1)
+         Sort Key: scheduled_departure_utc, id
+         Presorted Key: scheduled_departure_utc
+         Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 26kB  Peak Memory: 26kB
+         Buffers: shared hit=24 read=3
+         ->  Index Scan using trips_route_departure_no_id on trips (actual time=0.063..0.104 rows=21 loops=1)
+               Index Cond: ((route_id = 'R-7'::text) AND (scheduled_departure_utc >= '2026-10-23 00:00:00+00'::timestamp with time zone) AND (scheduled_departure_utc < '2026-10-24 00:00:00+00'::timestamp with time zone))
+               Buffers: shared hit=21 read=3
+ Planning:
+   Buffers: shared hit=5 read=1
+ Planning Time: 0.354 ms
+ Execution Time: 0.171 ms
+(14 rows)
+
+ROLLBACK
