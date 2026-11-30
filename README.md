@@ -1,6 +1,6 @@
 # MobilityTicketing database
 
-Database work for the MobilityTicketing lectures. Everything for one lecture is in its folder, starting at `lecture01`.
+Database work for the MobilityTicketing lectures. Everything for one lecture is in its folder, `lecture01` to `lecture09`. The review guide for Compulsory Assignment 2 is first, and the one for Compulsory Assignment 1 is below it.
 
 ## Setup and reset
 
@@ -18,6 +18,97 @@ The script recreates the databases. Docker runs the `init/` files listed in `com
 In Git Bash, run `export MSYS_NO_PATHCONV=1` before commands that pass a container path like `/scripts/...`. Otherwise Git Bash rewrites it as a Windows path.
 
 Connect with `docker compose exec postgres psql -U mobility -d mobility`. Each lecture README lists the commands that reproduce its results.
+
+**Lectures 7, 8 and 9** are the teacher's standalone starters, each with its own `compose.yaml` and its own PostgreSQL, so they don't use the database above. Run them from their folder. None of them publishes a host port, so they can run next to the root setup.
+
+```bash
+export MSYS_NO_PATHCONV=1
+(cd lecture07 && docker compose up -d --wait postgres && docker compose build app tests && docker compose run --rm app reset)
+(cd lecture08 && docker compose up -d --wait postgres && docker compose exec -T postgres bash /lab/run.sh reset)
+(cd lecture09 && docker compose up -d --wait postgres && docker compose exec -T postgres bash /lab/run.sh reset)
+```
+
+Their READMEs have the rest. Each lecture is reset by its own `reset` command. Lecture 7 builds a .NET 8 image, so you don't need a local .NET SDK for it.
+
+# Compulsory Assignment 2 review guide
+
+- Group: Solo (Christian Visti Lyth)
+- Submitted commit: the commit hash handed in on Moodle
+- Setup and reset instructions: [Setup and reset](#setup-and-reset)
+
+## Where to find the work
+
+- **NoSQL, lecture 5: journey-search document model:** [README](lecture05/README.md) · [search](lecture05/mongodb/journey_search.js) · [array bug](lecture05/README.md#3-a-query-that-looks-right-but-isnt) · [changing duplicated data](lecture05/README.md#4-updating-duplicated-data) · [the two models compared](lecture05/README.md#comparing-the-two-models)
+- **Key-value, lecture 6: Redis cache:** [README](lecture06/README.md) · [cache-aside](lecture06/CacheLab/CachedJourneySearch.cs) · [cache key](lecture06/CacheLab/CacheKey.cs) · [a cancelled trip in the cache](lecture06/README.md#5-cancel-a-cached-departure) · [Redis stopped](lecture06/README.md#6-stop-redis) · [all output](lecture06/results.txt)
+- **Design optimization, lecture 7: route overview:** [README](lecture07/README.md) · [design](lecture07/docs/design.md) · [measurements](lecture07/docs/evidence/lecture07/README.md) · [live query](lecture07/src/MobilityTicketing.Lecture07/Queries/LiveRouteOverviewQuery.cs) · [my tests](lecture07/tests/MobilityTicketing.Lecture07.Tests/StudentTests.cs)
+- **Query optimization, lecture 8: departure search:** [README](lecture08/README.md) · [evidence and decision](lecture08/docs/evidence.md) · [query](lecture08/queries/candidate.sql) · [indexes](lecture08/queries/indexes.sql) · [plan files](lecture08/docs/)
+- **Transactions, lecture 9: the last seat:** [README](lecture09/README.md) · [evidence](lecture09/docs/evidence.md) · [final function](lecture09/sql/book.sql) · [variants](lecture09/sql/variants/) · [transcript](lecture09/docs/experiments.txt)
+
+## Two decisions worth discussing
+
+### 1. The last seat is decided by one conditional update
+
+**What I chose.** The [booking function](lecture09/sql/book.sql) takes a seat with one statement:
+
+```sql
+update lab09.trips set reserved_seats = reserved_seats + 1
+where id = ... and status = 'Scheduled' and reserved_seats < capacity
+```
+
+The booking row is only inserted if that update changed a row. A unique `request_id`, and a savepoint around the update and insert, make a retried request get its original booking back.
+
+**The alternatives.** Lock first and then read and decide: a row lock, a table lock or an advisory lock. Or an optimistic check that the count is still the one I read.
+
+**Why it fits.** Purchases at rush hour have to be correct and fast, and apps retry requests.
+- The update decides on the row as it is at the moment of writing.
+- It holds the row lock only until commit.
+- It never blocks other trips.
+- It protects every code path that books through it.
+
+This was the open limitation in CA1.
+
+**Evidence** ([evidence.md](lecture09/docs/evidence.md)):
+- **Read, decide, write fails.** It gave 2 bookings and a counter of 1, and BEGIN/COMMIT and the CHECK didn't stop it ([1a](lecture09/docs/evidence.md#1-the-double-booking)).
+- **The conditional update works.** The second passenger waits on the first passenger's row lock and then gets `LS001` full. If the first rolls back, the second gets the seat (2a, 2b, 6e).
+- **The alternatives fell short** ([3](lecture09/docs/evidence.md#3-explicit-locks), [4](lecture09/docs/evidence.md#4-optimistic-check)):
+  - the table lock blocked a booking of a *different* trip (`Lock:relation`),
+  - code that skipped the advisory lock double-booked,
+  - the optimistic check failed while a seat was still free.
+- **The AI review found a real gap.** A concurrent retry of the request that took the last seat got "full" instead of its booking. I reproduced it, fixed it and kept the old version ([7](lecture09/docs/evidence.md#7-ai-review-of-the-final-function)).
+
+### 2. A partial index that matches the departure search
+
+**What I chose.** I rewrote the date filter as a UTC range `[midnight, next midnight)`, and added:
+
+```sql
+create index trips_route_scheduled_departure_idx on lab08.trips (route_id, scheduled_departure_utc, id)
+    where status = 'Scheduled'
+```
+
+**The alternative.** An index on `route_id` alone, which is smaller.
+
+**Why it fits.** Passengers search departures all the time, and the timetable changes rarely. The index has the same columns as the filter and the `ORDER BY`, so PostgreSQL reads the first 20 departures straight from the index and stops, no matter how busy the route is.
+
+**Evidence** ([evidence.md](lecture08/docs/evidence.md)):
+- **Faster on both routes:**
+  - R-7 went from 60.7 ms to 0.17 ms (median of 5).
+  - R-0, the busy route, went from 39.5 ms to 0.19 ms.
+  - Buffers fell from 1007 to 23 and 24.
+- **The route-only index wasn't enough.** It still read all 1,001 pages and sorted for R-7, and PostgreSQL didn't use it at all for R-0.
+- **The AI second opinion agreed.** It suggested the same index, and without `id` I got an Incremental Sort.
+- **The cost:** the index is 4.4 MB against 832 kB, and rescheduling or cancelling a trip now has to update it ([keep or remove](lecture08/docs/evidence.md#keep-or-remove)).
+
+## One limitation or open question
+
+**Nothing keeps the copies in step with Postgres.** Postgres is the source of truth, but the MongoDB search model (lecture 5) and the Redis cache (lecture 6) are copies, and in the labs I update them by hand.
+- When a trip is cancelled in Postgres, nothing tells MongoDB.
+- Redis only forgets on expiry or a `DEL`. In lecture 6 a passenger was shown a cancelled trip from Redis until I deleted the key ([section 5](lecture06/README.md#5-cancel-a-cached-departure)).
+- A booking is still safe, because Postgres decides (lecture 9). But search can show a trip that can't be booked.
+
+**What I would check next.**
+1. Write every timetable change to an outbox table in the same Postgres transaction as the change.
+2. Let a small worker apply it to MongoDB and delete the matching Redis keys.
+3. Cancel a trip and measure how long search keeps showing it, both with the worker running and with it stopped.
 
 # Compulsory Assignment 1 review guide
 
