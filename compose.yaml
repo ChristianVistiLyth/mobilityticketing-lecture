@@ -36,5 +36,13 @@ services:
       timeout: 5s
       retries: 30
       start_period: 5s
+  # Lecture 6: cache for journey search. No persistence, it is a disposable cache.
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    volumes:
+      - ./lecture06/redis:/scripts/lecture06:ro
 volumes:
   mobility-mongo:

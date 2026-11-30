@@ -4,7 +4,7 @@ Database work for the MobilityTicketing lectures. Everything for one lecture is 
 
 ## Setup and reset
 
-You need Docker Desktop and a POSIX shell (Git Bash on Windows). Ports 5432 (Postgres) and 27017 (MongoDB, lecture 5) must be free.
+You need Docker Desktop and a POSIX shell (Git Bash on Windows). Ports 5432 (Postgres), 27017 (MongoDB, lecture 5) and 6379 (Redis, lecture 6) must be free. Lecture 6 also needs a .NET SDK, version 8 or later.
 
 ```bash
 sh scripts/db-reset.sh        # empty database, then all migrations
@@ -13,7 +13,7 @@ sh scripts/db-reset.sh 022    # stop after lecture 3
 sh scripts/db-reset.sh 000    # no migrations
 ```
 
-The script recreates the databases. Docker runs the `init/` files listed in `compose.yaml`, and the script then applies every `lectureNN/migrations/` file in number order and loads the lecture 5 MongoDB fixture. `docker compose stop` and `start` keep the data. `docker compose down` does not.
+The script recreates the databases. Docker runs the `init/` files listed in `compose.yaml`, and the script then applies every `lectureNN/migrations/` file in number order and loads the lecture 5 MongoDB fixture. Redis starts empty. `docker compose stop` and `start` keep the data. `docker compose down` does not.
 
 In Git Bash, run `export MSYS_NO_PATHCONV=1` before commands that pass a container path like `/scripts/...`. Otherwise Git Bash rewrites it as a Windows path.
 

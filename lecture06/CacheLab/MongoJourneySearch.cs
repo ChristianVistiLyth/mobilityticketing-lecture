@@ -18,6 +18,8 @@ public record Journey(
     [property: JsonRequired] decimal Price,
     [property: JsonRequired] string Currency);
 
+// The lecture 5 search, on journey_search_by_trip (one document per departure).
+// The teacher's version queried journey_search with $unwind. I picked the other model in lecture 5.
 public sealed class MongoJourneySearch
 {
     private readonly IMongoCollection<BsonDocument> collection;
@@ -31,7 +33,7 @@ public sealed class MongoJourneySearch
         settings.ServerSelectionTimeout = TimeSpan.FromSeconds(2);
         settings.ConnectTimeout = TimeSpan.FromSeconds(1);
         collection = new MongoClient(settings).GetDatabase("mobility")
-            .GetCollection<BsonDocument>("journey_search");
+            .GetCollection<BsonDocument>("journey_search_by_trip");
     }
 
     public async Task<List<Journey>> Fetch(SearchRequest q)
@@ -43,24 +45,19 @@ public sealed class MongoJourneySearch
         var pipeline = new[] {
             new BsonDocument("$match", new BsonDocument {
                 {"_id", new BsonRegularExpression("^LAB05:")},
-                {"cityId", q.CityId}, {"fromStopId", q.FromStopId}, {"toStopId", q.ToStopId}
+                {"cityId", q.CityId}, {"fromStopId", q.FromStopId}, {"toStopId", q.ToStopId},
+                {"status", "Scheduled"}, {"departureUtc", range}
             }),
-            new BsonDocument("$unwind", "$departures"),
-            new BsonDocument("$match", new BsonDocument {
-                {"departures.status", "Scheduled"}, {"departures.departureUtc", range}
-            }),
-            new BsonDocument("$sort", new BsonDocument("departures.departureUtc", 1))
+            new BsonDocument("$sort", new BsonDocument { {"departureUtc", 1}, {"tripId", 1} })
         };
         var documents = await collection.Aggregate<BsonDocument>(pipeline).ToListAsync();
-        return documents.Select(d => {
-            var t = d["departures"].AsBsonDocument;
-            return new Journey(d["cityId"].AsString, d["routeId"].AsString,
-                d["fromStopId"].AsString, d["toStopId"].AsString, t["tripId"].AsString,
-                t["departureUtc"].AsBsonDateTime.ToUniversalTime(),
-                t["arrivalUtc"].AsBsonDateTime.ToUniversalTime(),
-                t["availableSeats"].ToInt32(),
-                decimal.Parse(d["price"].ToString()!, CultureInfo.InvariantCulture),
-                d["currency"].AsString);
-        }).ToList();
+        return documents.Select(d => new Journey(
+            d["cityId"].AsString, d["routeId"].AsString,
+            d["fromStopId"].AsString, d["toStopId"].AsString, d["tripId"].AsString,
+            d["departureUtc"].AsBsonDateTime.ToUniversalTime(),
+            d["arrivalUtc"].AsBsonDateTime.ToUniversalTime(),
+            d["availableSeats"].ToInt32(),
+            decimal.Parse(d["price"].ToString()!, CultureInfo.InvariantCulture),
+            d["currency"].AsString)).ToList();
     }
 }
