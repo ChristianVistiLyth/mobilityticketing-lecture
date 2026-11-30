@@ -1,0 +1,202 @@
+
+######## Start mongo and redis, fresh lecture 5 fixture, build the cache program
+PONG
+ready
+
+######## 1. A stop name with a 20 second expiry
+OK
+Norreport
+18
+(waiting for the value to expire)
+GET after expiry: ''
+-2
+
+######## 1. Last week's search without a cache
+uncached trips: ["LAB05-T-OK"]
+MongoDB calls: 1
+
+######## 2. The incomplete key
+incomplete key: search:LAB06:CPH:STOP-NORREPORT:STOP-AIRPORT
+morning 06-07, stored under it: ["LAB05-T-OK"]
+evening 18-19, uncached search: []
+evening 18-19, read from the same key: ["LAB05-T-OK"]
+
+######## 2. The complete key
+morning key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+evening key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T18:00:00.0000000Z:2026-10-02T19:00:00.0000000Z
+A:B / C key: search:LAB06:v2:CPH:A%3AB:C:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+A / B:C key: search:LAB06:v2:CPH:A:B%3AC:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+PASS  morning and evening give different keys
+PASS  origin and destination reversed give different keys
+PASS  06:00Z and 08:00+02:00 give the same key
+PASS  stop pairs A:B / C and A / B:C give different keys
+PASS  ids keep their case
+PASS  an empty id is rejected
+PASS  an end that is not after the start is rejected
+
+######## 4. Test A: repeat a search
+0
+cache: miss
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+source: MongoDB (miss)
+trips: ["LAB05-T-OK"]
+MongoDB calls: 1
+elapsed: search 181 ms, total with connect 621 ms
+cache: hit
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+source: Redis (hit)
+trips: ["LAB05-T-OK"]
+MongoDB calls: 0
+elapsed: search 54 ms, total with connect 357 ms
+
+######## 4. Test B: cache an empty result
+0
+cache: miss
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T18:00:00.0000000Z:2026-10-02T19:00:00.0000000Z
+source: MongoDB (miss)
+trips: []
+MongoDB calls: 1
+elapsed: search 175 ms, total with connect 500 ms
+cache: hit
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T18:00:00.0000000Z:2026-10-02T19:00:00.0000000Z
+source: Redis (hit)
+trips: []
+MongoDB calls: 0
+elapsed: search 46 ms, total with connect 287 ms
+
+######## 4. Test C: expire a result
+1
+TTL is now -2
+cache: miss
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+source: MongoDB (miss)
+trips: ["LAB05-T-OK"]
+MongoDB calls: 1
+elapsed: search 172 ms, total with connect 616 ms
+TTL after the search: 20
+
+######## 4. Test D: invalid values
+OK
+cache: invalid
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+source: MongoDB (invalid)
+trips: ["LAB05-T-OK"]
+MongoDB calls: 1
+elapsed: search 120 ms, total with connect 354 ms
+OK
+cache: invalid
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+source: MongoDB (invalid)
+trips: ["LAB05-T-OK"]
+MongoDB calls: 1
+elapsed: search 115 ms, total with connect 438 ms
+OK
+cache: invalid
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+source: MongoDB (invalid)
+trips: ["LAB05-T-OK"]
+MongoDB calls: 1
+elapsed: search 120 ms, total with connect 388 ms
+value after the last search starts with: {"schemaVersion":2,"cachedAtUtc":"2026-11-30T09:08:22.695767
+
+######## 5. Cancel a cached departure (expiry 5 minutes)
+1
+cache: miss
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+source: MongoDB (miss)
+trips: ["LAB05-T-OK"]
+MongoDB calls: 1
+elapsed: search 313 ms, total with connect 948 ms
+-- cancel every copy of LAB05-T-OK in MongoDB
+{
+  acknowledged: true,
+  insertedId: null,
+  matchedCount: 2,
+  modifiedCount: 2,
+  upsertedCount: 0
+}
+uncached trips: []
+MongoDB calls: 1
+-- cached search before the key expires
+cache: hit
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+source: Redis (hit)
+trips: ["LAB05-T-OK"]
+MongoDB calls: 0
+elapsed: search 77 ms, total with connect 842 ms
+-- delete the exact key
+1
+cache: miss
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+source: MongoDB (miss)
+trips: []
+MongoDB calls: 1
+elapsed: search 148 ms, total with connect 442 ms
+1
+
+######## 6. Test A: Redis is unavailable
+ Container mobilityticketing-lecture-redis-1 Stopped 
+cache: cache unavailable (RedisConnectionException)
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+source: MongoDB (cache unavailable)
+trips: ["LAB05-T-OK"]
+MongoDB calls: 1
+elapsed: search 124 ms, total with connect 827 ms
+-- the same with the client's default backlog policy (queue and wait for a reconnect)
+cache: cache unavailable (RedisConnectionException)
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+source: MongoDB (cache unavailable)
+trips: ["LAB05-T-OK"]
+MongoDB calls: 1
+elapsed: search 5918 ms, total with connect 6708 ms
+
+######## 6. Test B: Redis and MongoDB are unavailable
+ Container mobilityticketing-lecture-mongo-1 Stopped 
+cache: cache unavailable (RedisConnectionException)
+search error: TimeoutException: A timeout occurred after 2006ms selecting a server using CompositeServerSelector{ Selectors = ReadPreferenceServerSelector{ ReadPreference = { Mode : Primary } }, LatencyLimitingServerSelector{ AllowedLatencyRange = 00:00:00.0150000 }, OperationsCountServerSelector }.
+MongoDB calls: 1
+elapsed: search 2150 ms, total with connect 2916 ms
+exit code: 1
+
+######## 6. Restore the services
+ Container mobilityticketing-lecture-mongo-1 Started 
+cache: miss
+key: search:LAB06:v2:CPH:STOP-NORREPORT:STOP-AIRPORT:2026-10-02T06:00:00.0000000Z:2026-10-02T07:00:00.0000000Z
+source: MongoDB (miss)
+trips: ["LAB05-T-OK"]
+MongoDB calls: 1
+elapsed: search 242 ms, total with connect 690 ms
+
+######## 7. Ten concurrent searches, 200 ms delay before the MongoDB query
+batch 1: 10 miss, MongoDB calls 10
+batch 2: 10 hit, MongoDB calls 0
+-- same thing without the delay
+batch 1: 10 miss, MongoDB calls 10
+batch 2: 10 hit, MongoDB calls 0
+
+######## 8. Two seat counts
+OK
+OK
+0
+10
+1
+GET after delete: ''
+
+######## 8. Decrease only a positive count
+OK
+0
+-1
+stored value: 0
+1
+availability unknown
+
+
+######## 9. Route and stop values
+OK
+{"routeId":"LINE-M2","shortName":"M2","mode":"metro"}
+1
+OK
+{"stopId":"STOP-NORREPORT","name":"Norreport"}
+1
+
+done
