@@ -1,0 +1,9 @@
+DROP INDEX
+DROP INDEX
+CREATE INDEX
+    indexname    |                              indexdef                              |  size   
+-----------------+--------------------------------------------------------------------+---------
+ trips_pkey      | CREATE UNIQUE INDEX trips_pkey ON lab08.trips USING btree (id)     | 2640 kB
+ trips_route_idx | CREATE INDEX trips_route_idx ON lab08.trips USING btree (route_id) | 832 kB
+(2 rows)
+
