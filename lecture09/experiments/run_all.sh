@@ -317,6 +317,31 @@ step B 'ROLLBACK;'
 close_sessions
 inspect
 
+# ---------------------------------------------------------------- task 7 (AI review)
+# The schedule the AI review proposed: the same request twice at once, on the LAST seat.
+# Run against the function before the review (variant 07) and against the fixed sql/book.sql.
+ai_review_schedule() {
+    open_sessions
+    step A "BEGIN ISOLATION LEVEL READ COMMITTED;"
+    step A "$(book repeat-L passenger-A T-LAST)"
+    step B "BEGIN ISOLATION LEVEL READ COMMITTED;"
+    step B "$(book repeat-L passenger-A T-LAST)"
+    step A 'COMMIT;'
+    finish B
+    step B 'ROLLBACK;'
+    step B "$(book repeat-L passenger-A T-LAST)"
+    close_sessions
+    inspect
+}
+
+experiment "7a. AI review schedule against the function before the review (variant 07)"
+fresh 07-final-before-ai-review.sql
+ai_review_schedule
+
+experiment "7b. AI review schedule against the fixed sql/book.sql"
+fresh
+ai_review_schedule
+
 echo
 echo "################ Back to a fresh fixture with sql/book.sql"
 fresh

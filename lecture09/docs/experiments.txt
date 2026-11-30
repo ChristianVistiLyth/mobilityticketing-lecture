@@ -553,8 +553,8 @@ B> SELECT id FROM lab09.trips WHERE id = 'T-LAST' FOR UPDATE;
 B| ... waiting (Lock:transactionid)
 A| ... continues
 A| ERROR:  40P01: deadlock detected
-A| DETAIL:  Process 3717 waits for ShareLock on transaction 1109; blocked by process 3716.
-A| Process 3716 waits for ShareLock on transaction 1108; blocked by process 3717.
+A| DETAIL:  Process 6623 waits for ShareLock on transaction 1368; blocked by process 6622.
+A| Process 6622 waits for ShareLock on transaction 1367; blocked by process 6623.
 A| HINT:  See server log for query details.
 A| CONTEXT:  while locking tuple (0,4) in relation "trips"
 A> ROLLBACK;
@@ -1035,9 +1035,11 @@ A|     1
 A| (1 row)
 A| 
 A| ERROR:  LS004: Request reuse-1 already belongs to another booking
-A| CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 18 at RAISE
+A| CONTEXT:  PL/pgSQL function lab09.existing_booking(text,text,text) line 11 at RAISE
+A| PL/pgSQL function lab09.book(text,text,text) line 12 at assignment
 A| ERROR:  LS004: Request reuse-1 already belongs to another booking
-A| CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 18 at RAISE
+A| CONTEXT:  PL/pgSQL function lab09.existing_booking(text,text,text) line 11 at RAISE
+A| PL/pgSQL function lab09.book(text,text,text) line 12 at assignment
 -- result
      id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
 -------------+-----------+----------+----------------+---------------+--------------
@@ -1071,7 +1073,7 @@ A> COMMIT;
 A| COMMIT
 B| ... continues
 B| ERROR:  LS001: Trip T-LAST is full
-B| CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 39 at RAISE
+B| CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 41 at RAISE
 B> ROLLBACK;
 B| ROLLBACK
 -- result
@@ -1086,6 +1088,93 @@ B| ROLLBACK
  id | request_id | passenger_id | trip_id 
 ----+------------+--------------+---------
   1 | last-A     | passenger-A  | T-LAST
+(1 row)
+
+
+################ 7a. AI review schedule against the function before the review (variant 07)
+(fresh fixture, lab09.book = sql/variants/07-final-before-ai-review.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A| BEGIN
+A> SELECT lab09.book('repeat-L', 'passenger-A', 'T-LAST');
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('repeat-L', 'passenger-A', 'T-LAST');
+B| ... waiting (Lock:transactionid)
+A> COMMIT;
+A| COMMIT
+B| ... continues
+B| ERROR:  LS001: Trip T-LAST is full
+B| CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 39 at RAISE
+B> ROLLBACK;
+B| ROLLBACK
+B> SELECT lab09.book('repeat-L', 'passenger-A', 'T-LAST');
+B|  book 
+B| ------
+B|     1
+B| (1 row)
+B| 
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | repeat-L   | passenger-A  | T-LAST
+(1 row)
+
+
+################ 7b. AI review schedule against the fixed sql/book.sql
+(fresh fixture, lab09.book = sql/book.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A| BEGIN
+A> SELECT lab09.book('repeat-L', 'passenger-A', 'T-LAST');
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('repeat-L', 'passenger-A', 'T-LAST');
+B| ... waiting (Lock:transactionid)
+A> COMMIT;
+A| COMMIT
+B| ... continues
+B|  book 
+B| ------
+B|     1
+B| (1 row)
+B| 
+B> ROLLBACK;
+B| ROLLBACK
+B> SELECT lab09.book('repeat-L', 'passenger-A', 'T-LAST');
+B|  book 
+B| ------
+B|     1
+B| (1 row)
+B| 
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | repeat-L   | passenger-A  | T-LAST
 (1 row)
 
 
