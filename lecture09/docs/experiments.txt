@@ -1,0 +1,1093 @@
+
+################ 1a. Unsafe read-then-write, READ COMMITTED, T-LAST (capacity 1)
+(fresh fixture, lab09.book = sql/book.sql)
+A> \set trip_id T-LAST
+A> \set request_id unsafe-A
+A> \set passenger_id passenger-A
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> \i /lab/sql/unsafe-read.sql
+A| BEGIN
+A| Observed reserved_seats=0; can_book=t
+B> \set trip_id T-LAST
+B> \set request_id unsafe-B
+B> \set passenger_id passenger-B
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B> \i /lab/sql/unsafe-read.sql
+B| BEGIN
+B| Observed reserved_seats=0; can_book=t
+A> \i /lab/sql/unsafe-write.sql
+A> COMMIT;
+A| UPDATE 1
+A|  id 
+A| ----
+A|   1
+A| (1 row)
+A| 
+A| INSERT 0 1
+A| COMMIT
+B> \i /lab/sql/unsafe-write.sql
+B> COMMIT;
+B| UPDATE 1
+B|  id 
+B| ----
+B|   2
+B| (1 row)
+B| 
+B| INSERT 0 1
+B| COMMIT
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             2 | f
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | unsafe-A   | passenger-A  | T-LAST
+  2 | unsafe-B   | passenger-B  | T-LAST
+(2 rows)
+
+
+################ 1b. Same race with reserved_seats = reserved_seats + 1 and no capacity condition
+(fresh fixture, lab09.book = sql/book.sql)
+A> \set trip_id T-LAST
+A> \set request_id incr-A
+A> \set passenger_id passenger-A
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> \i /lab/sql/unsafe-read.sql
+A| BEGIN
+A| Observed reserved_seats=0; can_book=t
+B> \set trip_id T-LAST
+B> \set request_id incr-B
+B> \set passenger_id passenger-B
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B> \i /lab/sql/unsafe-read.sql
+B| BEGIN
+B| Observed reserved_seats=0; can_book=t
+A> \i /lab/sql/variants/01-unsafe-write-increment.sql
+A> COMMIT;
+A| UPDATE 1
+A|  id 
+A| ----
+A|   1
+A| (1 row)
+A| 
+A| INSERT 0 1
+A| COMMIT
+B> \i /lab/sql/variants/01-unsafe-write-increment.sql
+B> COMMIT;
+B| psql:/lab/sql/variants/01-unsafe-write-increment.sql:7: ERROR:  23514: new row for relation "trips" violates check constraint "trips_check"
+B| DETAIL:  Failing row contains (T-LAST, Scheduled, 1, 2).
+B| SCHEMA NAME:  lab09
+B| TABLE NAME:  trips
+B| CONSTRAINT NAME:  trips_check
+B| psql:/lab/sql/variants/01-unsafe-write-increment.sql:11: ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+B| ROLLBACK
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | incr-A     | passenger-A  | T-LAST
+(1 row)
+
+
+################ 1c. The same write when each statement commits on its own (no BEGIN in B)
+(fresh fixture, lab09.book = sql/book.sql)
+A> \set trip_id T-LAST
+A> \set request_id auto-A
+A> \set passenger_id passenger-A
+A> \i /lab/sql/unsafe-read.sql
+A| Observed reserved_seats=0; can_book=t
+B> \set trip_id T-LAST
+B> \set request_id auto-B
+B> \set passenger_id passenger-B
+B> \i /lab/sql/unsafe-read.sql
+B| Observed reserved_seats=0; can_book=t
+A> \i /lab/sql/variants/01-unsafe-write-increment.sql
+A| UPDATE 1
+A|  id 
+A| ----
+A|   1
+A| (1 row)
+A| 
+A| INSERT 0 1
+B> \i /lab/sql/variants/01-unsafe-write-increment.sql
+B| psql:/lab/sql/variants/01-unsafe-write-increment.sql:7: ERROR:  23514: new row for relation "trips" violates check constraint "trips_check"
+B| DETAIL:  Failing row contains (T-LAST, Scheduled, 1, 2).
+B| SCHEMA NAME:  lab09
+B| TABLE NAME:  trips
+B| CONSTRAINT NAME:  trips_check
+B|  id 
+B| ----
+B|   2
+B| (1 row)
+B| 
+B| INSERT 0 1
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             2 | f
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | auto-A     | passenger-A  | T-LAST
+  2 | auto-B     | passenger-B  | T-LAST
+(2 rows)
+
+
+################ 2a. Conditional update, READ COMMITTED, A commits
+(fresh fixture, lab09.book = sql/variants/02-conditional.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('request-B', 'passenger-B', 'T-LAST');
+B| ... waiting (Lock:transactionid)
+A> COMMIT;
+A| COMMIT
+B| ... continues
+B| ERROR:  LS001: Trip T-LAST is full
+B| CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 18 at RAISE
+B> ROLLBACK;
+B| ROLLBACK
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | request-A  | passenger-A  | T-LAST
+(1 row)
+
+
+################ 2b. Conditional update, READ COMMITTED, A rolls back
+(fresh fixture, lab09.book = sql/variants/02-conditional.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('request-B', 'passenger-B', 'T-LAST');
+B| ... waiting (Lock:transactionid)
+A> ROLLBACK;
+A| ROLLBACK
+B| ... continues
+B|  book 
+B| ------
+B|     2
+B| (1 row)
+B| 
+B> COMMIT;
+B| COMMIT
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  2 | request-B  | passenger-B  | T-LAST
+(1 row)
+
+
+################ 3. 03-row-lock.sql: A holds T-LAST, B books T-OTHER, then B tries T-LAST and A commits
+(fresh fixture, lab09.book = sql/variants/03-row-lock.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('other-B', 'passenger-B', 'T-OTHER');
+B|  book 
+B| ------
+B|     2
+B| (1 row)
+B| 
+B> COMMIT;
+B| COMMIT
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('request-B', 'passenger-B', 'T-LAST');
+B| ... waiting (Lock:transactionid)
+A> COMMIT;
+A| COMMIT
+B| ... continues
+B| ERROR:  LS001: Trip T-LAST is full
+B| CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 12 at RAISE
+B> ROLLBACK;
+B| ROLLBACK
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              1 |             1 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | request-A  | passenger-A  | T-LAST
+  2 | other-B    | passenger-B  | T-OTHER
+(2 rows)
+
+
+################ 3. 03-row-lock.sql: both book T-LAST, A rolls back
+(fresh fixture, lab09.book = sql/variants/03-row-lock.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('request-B', 'passenger-B', 'T-LAST');
+B| ... waiting (Lock:transactionid)
+A> ROLLBACK;
+A| ROLLBACK
+B| ... continues
+B|  book 
+B| ------
+B|     2
+B| (1 row)
+B| 
+B> COMMIT;
+B| COMMIT
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  2 | request-B  | passenger-B  | T-LAST
+(1 row)
+
+
+################ 3. 04-table-lock.sql: A holds T-LAST, B books T-OTHER, then B tries T-LAST and A commits
+(fresh fixture, lab09.book = sql/variants/04-table-lock.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('other-B', 'passenger-B', 'T-OTHER');
+B| ... waiting (Lock:relation)
+A> COMMIT;
+A| COMMIT
+B| ... continues
+B|  book 
+B| ------
+B|     2
+B| (1 row)
+B| 
+B> COMMIT;
+B| COMMIT
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('request-B', 'passenger-B', 'T-LAST');
+B| ERROR:  LS001: Trip T-LAST is full
+B| CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 14 at RAISE
+B> ROLLBACK;
+B| ROLLBACK
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              1 |             1 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | request-A  | passenger-A  | T-LAST
+  2 | other-B    | passenger-B  | T-OTHER
+(2 rows)
+
+
+################ 3. 04-table-lock.sql: both book T-LAST, A rolls back
+(fresh fixture, lab09.book = sql/variants/04-table-lock.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('request-B', 'passenger-B', 'T-LAST');
+B| ... waiting (Lock:relation)
+A> ROLLBACK;
+A| ROLLBACK
+B| ... continues
+B|  book 
+B| ------
+B|     2
+B| (1 row)
+B| 
+B> COMMIT;
+B| COMMIT
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  2 | request-B  | passenger-B  | T-LAST
+(1 row)
+
+
+################ 3. 05-advisory-lock.sql: A holds T-LAST, B books T-OTHER, then B tries T-LAST and A commits
+(fresh fixture, lab09.book = sql/variants/05-advisory-lock.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('other-B', 'passenger-B', 'T-OTHER');
+B|  book 
+B| ------
+B|     2
+B| (1 row)
+B| 
+B> COMMIT;
+B| COMMIT
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('request-B', 'passenger-B', 'T-LAST');
+B| ... waiting (Lock:advisory)
+A> COMMIT;
+A| COMMIT
+B| ... continues
+B| ERROR:  LS001: Trip T-LAST is full
+B| CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 24 at RAISE
+B> ROLLBACK;
+B| ROLLBACK
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              1 |             1 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | request-A  | passenger-A  | T-LAST
+  2 | other-B    | passenger-B  | T-OTHER
+(2 rows)
+
+
+################ 3. 05-advisory-lock.sql: both book T-LAST, A rolls back
+(fresh fixture, lab09.book = sql/variants/05-advisory-lock.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('request-B', 'passenger-B', 'T-LAST');
+B| ... waiting (Lock:advisory)
+A> ROLLBACK;
+A| ROLLBACK
+B| ... continues
+B|  book 
+B| ------
+B|     2
+B| (1 row)
+B| 
+B> COMMIT;
+B| COMMIT
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  2 | request-B  | passenger-B  | T-LAST
+(1 row)
+
+
+################ 3. 05-advisory-lock.sql: B takes the unsafe path and ignores the advisory lock
+(fresh fixture, lab09.book = sql/variants/05-advisory-lock.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT lab09.book('request-A', 'passenger-A', 'T-LAST');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> \set trip_id T-LAST
+B> \set request_id rogue-B
+B> \set passenger_id passenger-B
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B> \i /lab/sql/unsafe-read.sql
+B| BEGIN
+B| Observed reserved_seats=0; can_book=t
+B> \i /lab/sql/unsafe-write.sql
+B| ... waiting (Lock:transactionid)
+A> COMMIT;
+A| COMMIT
+B| ... continues
+B| UPDATE 1
+B|  id 
+B| ----
+B|   2
+B| (1 row)
+B| 
+B| INSERT 0 1
+B> COMMIT;
+B| COMMIT
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             2 | f
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | request-A  | passenger-A  | T-LAST
+  2 | rogue-B    | passenger-B  | T-LAST
+(2 rows)
+
+
+################ 3. Deadlock: A locks T-LAST, B locks T-OTHER, then each asks for the other row
+(fresh fixture, lab09.book = sql/book.sql)
+A> BEGIN;
+A> SELECT id FROM lab09.trips WHERE id = 'T-LAST' FOR UPDATE;
+A| BEGIN
+A|    id   
+A| --------
+A|  T-LAST
+A| (1 row)
+A| 
+B> BEGIN;
+B> SELECT id FROM lab09.trips WHERE id = 'T-OTHER' FOR UPDATE;
+B| BEGIN
+B|    id    
+B| ---------
+B|  T-OTHER
+B| (1 row)
+B| 
+A> SELECT id FROM lab09.trips WHERE id = 'T-OTHER' FOR UPDATE;
+A| ... waiting (Lock:transactionid)
+B> SELECT id FROM lab09.trips WHERE id = 'T-LAST' FOR UPDATE;
+B| ... waiting (Lock:transactionid)
+A| ... continues
+A| ERROR:  40P01: deadlock detected
+A| DETAIL:  Process 3717 waits for ShareLock on transaction 1109; blocked by process 3716.
+A| Process 3716 waits for ShareLock on transaction 1108; blocked by process 3717.
+A| HINT:  See server log for query details.
+A| CONTEXT:  while locking tuple (0,4) in relation "trips"
+A> ROLLBACK;
+A| ROLLBACK
+B| ... continues
+B|    id   
+B| --------
+B|  T-LAST
+B| (1 row)
+B| 
+B> ROLLBACK;
+B| ROLLBACK
+
+################ 3. Same two rows, but both sessions lock T-LAST first, then T-OTHER
+(fresh fixture, lab09.book = sql/book.sql)
+A> BEGIN;
+A> SELECT id FROM lab09.trips WHERE id = 'T-LAST' FOR UPDATE;
+A| BEGIN
+A|    id   
+A| --------
+A|  T-LAST
+A| (1 row)
+A| 
+B> BEGIN;
+B| BEGIN
+B> SELECT id FROM lab09.trips WHERE id = 'T-LAST' FOR UPDATE;
+B| ... waiting (Lock:transactionid)
+A> SELECT id FROM lab09.trips WHERE id = 'T-OTHER' FOR UPDATE;
+A> COMMIT;
+A|    id    
+A| ---------
+A|  T-OTHER
+A| (1 row)
+A| 
+A| COMMIT
+B| ... continues
+B|    id   
+B| --------
+B|  T-LAST
+B| (1 row)
+B| 
+B> SELECT id FROM lab09.trips WHERE id = 'T-OTHER' FOR UPDATE;
+B> COMMIT;
+B|    id    
+B| ---------
+B|  T-OTHER
+B| (1 row)
+B| 
+B| COMMIT
+
+################ 4a. Optimistic check on T-TWO (capacity 2): both read, A commits, B retries
+(fresh fixture, lab09.book = sql/book.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT reserved_seats AS observed FROM lab09.trips WHERE id = 'T-TWO' \gset
+A> \echo read reserved_seats = :observed
+A| BEGIN
+A| read reserved_seats = 0
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B> SELECT reserved_seats AS observed FROM lab09.trips WHERE id = 'T-TWO' \gset
+B> \echo read reserved_seats = :observed
+B| BEGIN
+B| read reserved_seats = 0
+A> UPDATE lab09.trips SET reserved_seats = reserved_seats + 1
+A> WHERE id = 'T-TWO' AND reserved_seats = :observed AND status = 'Scheduled' AND reserved_seats < capacity;
+A> \if :ROW_COUNT
+A> INSERT INTO lab09.bookings (request_id, passenger_id, trip_id) VALUES ('opt-A', 'passenger-A', 'T-TWO') RETURNING id;
+A> \else
+A> \echo The count changed since it was read. No booking written, roll back and retry.
+A> \endif
+A> COMMIT;
+A| UPDATE 1
+A|  id 
+A| ----
+A|   1
+A| (1 row)
+A| 
+A| INSERT 0 1
+A| COMMIT
+B> UPDATE lab09.trips SET reserved_seats = reserved_seats + 1
+B> WHERE id = 'T-TWO' AND reserved_seats = :observed AND status = 'Scheduled' AND reserved_seats < capacity;
+B> \if :ROW_COUNT
+B> INSERT INTO lab09.bookings (request_id, passenger_id, trip_id) VALUES ('opt-B', 'passenger-B', 'T-TWO') RETURNING id;
+B> \else
+B> \echo The count changed since it was read. No booking written, roll back and retry.
+B> \endif
+B> ROLLBACK;
+B| UPDATE 0
+B| The count changed since it was read. No booking written, roll back and retry.
+B| ROLLBACK
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B> SELECT reserved_seats AS observed FROM lab09.trips WHERE id = 'T-TWO' \gset
+B> \echo read reserved_seats = :observed
+B> UPDATE lab09.trips SET reserved_seats = reserved_seats + 1
+B> WHERE id = 'T-TWO' AND reserved_seats = :observed AND status = 'Scheduled' AND reserved_seats < capacity;
+B> \if :ROW_COUNT
+B> INSERT INTO lab09.bookings (request_id, passenger_id, trip_id) VALUES ('opt-B', 'passenger-B', 'T-TWO') RETURNING id;
+B> \else
+B> \echo The count changed since it was read. No booking written, roll back and retry.
+B> \endif
+B> COMMIT;
+B| BEGIN
+B| read reserved_seats = 1
+B| UPDATE 1
+B|  id 
+B| ----
+B|   2
+B| (1 row)
+B| 
+B| INSERT 0 1
+B| COMMIT
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              0 |             0 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              2 |             2 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | opt-A      | passenger-A  | T-TWO
+  2 | opt-B      | passenger-B  | T-TWO
+(2 rows)
+
+
+################ 4b. Optimistic check on T-LAST: both read, A writes first, A commits
+(fresh fixture, lab09.book = sql/book.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT reserved_seats AS observed FROM lab09.trips WHERE id = 'T-LAST' \gset
+A> \echo read reserved_seats = :observed
+A| BEGIN
+A| read reserved_seats = 0
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B> SELECT reserved_seats AS observed FROM lab09.trips WHERE id = 'T-LAST' \gset
+B> \echo read reserved_seats = :observed
+B| BEGIN
+B| read reserved_seats = 0
+A> UPDATE lab09.trips SET reserved_seats = reserved_seats + 1
+A> WHERE id = 'T-LAST' AND reserved_seats = :observed AND status = 'Scheduled' AND reserved_seats < capacity;
+A> \if :ROW_COUNT
+A> INSERT INTO lab09.bookings (request_id, passenger_id, trip_id) VALUES ('opt-A', 'passenger-A', 'T-LAST') RETURNING id;
+A> \else
+A> \echo The count changed since it was read. No booking written, roll back and retry.
+A> \endif
+A| UPDATE 1
+A|  id 
+A| ----
+A|   1
+A| (1 row)
+A| 
+A| INSERT 0 1
+B> UPDATE lab09.trips SET reserved_seats = reserved_seats + 1
+B> WHERE id = 'T-LAST' AND reserved_seats = :observed AND status = 'Scheduled' AND reserved_seats < capacity;
+B> \if :ROW_COUNT
+B> INSERT INTO lab09.bookings (request_id, passenger_id, trip_id) VALUES ('opt-B', 'passenger-B', 'T-LAST') RETURNING id;
+B> \else
+B> \echo The count changed since it was read. No booking written, roll back and retry.
+B> \endif
+B| ... waiting (Lock:transactionid)
+A> COMMIT;
+A| COMMIT
+B| ... continues
+B| UPDATE 0
+B| The count changed since it was read. No booking written, roll back and retry.
+B> ROLLBACK;
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B> SELECT reserved_seats AS observed FROM lab09.trips WHERE id = 'T-LAST' \gset
+B> \echo read reserved_seats = :observed
+B> ROLLBACK;
+B| ROLLBACK
+B| BEGIN
+B| read reserved_seats = 1
+B| ROLLBACK
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | opt-A      | passenger-A  | T-LAST
+(1 row)
+
+
+################ 4c. Optimistic check on T-LAST: both read, A writes first, A rolls back
+(fresh fixture, lab09.book = sql/book.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT reserved_seats AS observed FROM lab09.trips WHERE id = 'T-LAST' \gset
+A> \echo read reserved_seats = :observed
+A| BEGIN
+A| read reserved_seats = 0
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B> SELECT reserved_seats AS observed FROM lab09.trips WHERE id = 'T-LAST' \gset
+B> \echo read reserved_seats = :observed
+B| BEGIN
+B| read reserved_seats = 0
+A> UPDATE lab09.trips SET reserved_seats = reserved_seats + 1
+A> WHERE id = 'T-LAST' AND reserved_seats = :observed AND status = 'Scheduled' AND reserved_seats < capacity;
+A> \if :ROW_COUNT
+A> INSERT INTO lab09.bookings (request_id, passenger_id, trip_id) VALUES ('opt-A', 'passenger-A', 'T-LAST') RETURNING id;
+A> \else
+A> \echo The count changed since it was read. No booking written, roll back and retry.
+A> \endif
+A| UPDATE 1
+A|  id 
+A| ----
+A|   1
+A| (1 row)
+A| 
+A| INSERT 0 1
+B> UPDATE lab09.trips SET reserved_seats = reserved_seats + 1
+B> WHERE id = 'T-LAST' AND reserved_seats = :observed AND status = 'Scheduled' AND reserved_seats < capacity;
+B> \if :ROW_COUNT
+B> INSERT INTO lab09.bookings (request_id, passenger_id, trip_id) VALUES ('opt-B', 'passenger-B', 'T-LAST') RETURNING id;
+B> \else
+B> \echo The count changed since it was read. No booking written, roll back and retry.
+B> \endif
+B| ... waiting (Lock:transactionid)
+A> ROLLBACK;
+A| ROLLBACK
+B| ... continues
+B| UPDATE 1
+B|  id 
+B| ----
+B|   2
+B| (1 row)
+B| 
+B| INSERT 0 1
+B> COMMIT;
+B| COMMIT
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  2 | opt-B      | passenger-B  | T-LAST
+(1 row)
+
+
+################ 5. Unsafe read-then-write at REPEATABLE READ, then B retries the whole transaction
+(fresh fixture, lab09.book = sql/book.sql)
+A> \set trip_id T-LAST
+A> \set request_id iso-A
+A> \set passenger_id passenger-A
+A> BEGIN ISOLATION LEVEL REPEATABLE READ;
+A> \i /lab/sql/unsafe-read.sql
+A| BEGIN
+A| Observed reserved_seats=0; can_book=t
+B> \set trip_id T-LAST
+B> \set request_id iso-B
+B> \set passenger_id passenger-B
+B> BEGIN ISOLATION LEVEL REPEATABLE READ;
+B> \i /lab/sql/unsafe-read.sql
+B| BEGIN
+B| Observed reserved_seats=0; can_book=t
+A> \i /lab/sql/unsafe-write.sql
+A> COMMIT;
+A| UPDATE 1
+A|  id 
+A| ----
+A|   1
+A| (1 row)
+A| 
+A| INSERT 0 1
+A| COMMIT
+B> \i /lab/sql/unsafe-write.sql
+B| psql:/lab/sql/unsafe-write.sql:6: ERROR:  40001: could not serialize access due to concurrent update
+B| psql:/lab/sql/unsafe-write.sql:10: ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+B> ROLLBACK;
+B> BEGIN ISOLATION LEVEL REPEATABLE READ;
+B> \i /lab/sql/unsafe-read.sql
+B> \i /lab/sql/unsafe-write.sql
+B> COMMIT;
+B| ROLLBACK
+B| BEGIN
+B| Observed reserved_seats=1; can_book=f
+B| The read found no available seat. No booking was written.
+B| COMMIT
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | iso-A      | passenger-A  | T-LAST
+(1 row)
+
+
+################ 5. Unsafe read-then-write at SERIALIZABLE, then B retries the whole transaction
+(fresh fixture, lab09.book = sql/book.sql)
+A> \set trip_id T-LAST
+A> \set request_id iso-A
+A> \set passenger_id passenger-A
+A> BEGIN ISOLATION LEVEL SERIALIZABLE;
+A> \i /lab/sql/unsafe-read.sql
+A| BEGIN
+A| Observed reserved_seats=0; can_book=t
+B> \set trip_id T-LAST
+B> \set request_id iso-B
+B> \set passenger_id passenger-B
+B> BEGIN ISOLATION LEVEL SERIALIZABLE;
+B> \i /lab/sql/unsafe-read.sql
+B| BEGIN
+B| Observed reserved_seats=0; can_book=t
+A> \i /lab/sql/unsafe-write.sql
+A> COMMIT;
+A| UPDATE 1
+A|  id 
+A| ----
+A|   1
+A| (1 row)
+A| 
+A| INSERT 0 1
+A| COMMIT
+B> \i /lab/sql/unsafe-write.sql
+B| psql:/lab/sql/unsafe-write.sql:6: ERROR:  40001: could not serialize access due to concurrent update
+B| psql:/lab/sql/unsafe-write.sql:10: ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+B> ROLLBACK;
+B> BEGIN ISOLATION LEVEL SERIALIZABLE;
+B> \i /lab/sql/unsafe-read.sql
+B> \i /lab/sql/unsafe-write.sql
+B> COMMIT;
+B| ROLLBACK
+B| BEGIN
+B| Observed reserved_seats=1; can_book=f
+B| The read found no available seat. No booking was written.
+B| COMMIT
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | iso-A      | passenger-A  | T-LAST
+(1 row)
+
+
+################ 6a. Final function: replay a committed booking on the now full T-LAST
+(fresh fixture, lab09.book = sql/book.sql)
+A> BEGIN;
+A> SELECT lab09.book('replay-1', 'passenger-A', 'T-LAST');
+A> COMMIT;
+A> SELECT lab09.book('replay-1', 'passenger-A', 'T-LAST');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+A| COMMIT
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | replay-1   | passenger-A  | T-LAST
+(1 row)
+
+
+################ 6b. Final function: the same request from A and B at once on T-TWO, A commits
+(fresh fixture, lab09.book = sql/book.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT lab09.book('repeat-A', 'passenger-A', 'T-TWO');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('repeat-A', 'passenger-A', 'T-TWO');
+B| ... waiting (Lock:transactionid)
+A> COMMIT;
+A| COMMIT
+B| ... continues
+B|  book 
+B| ------
+B|     1
+B| (1 row)
+B| 
+B> COMMIT;
+B| COMMIT
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              0 |             0 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              1 |             1 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | repeat-A   | passenger-A  | T-TWO
+(1 row)
+
+
+################ 6c. Final function: the same request from A and B at once on T-TWO, A rolls back
+(fresh fixture, lab09.book = sql/book.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT lab09.book('repeat-A', 'passenger-A', 'T-TWO');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('repeat-A', 'passenger-A', 'T-TWO');
+B| ... waiting (Lock:transactionid)
+A> ROLLBACK;
+A| ROLLBACK
+B| ... continues
+B|  book 
+B| ------
+B|     2
+B| (1 row)
+B| 
+B> COMMIT;
+B| COMMIT
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              0 |             0 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              1 |             1 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  2 | repeat-A   | passenger-A  | T-TWO
+(1 row)
+
+
+################ 6d. Final function: reuse a booked request ID for another passenger, then another trip
+(fresh fixture, lab09.book = sql/book.sql)
+A> SELECT lab09.book('reuse-1', 'passenger-A', 'T-TWO');
+A> SELECT lab09.book('reuse-1', 'passenger-B', 'T-TWO');
+A> SELECT lab09.book('reuse-1', 'passenger-A', 'T-OTHER');
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+A| ERROR:  LS004: Request reuse-1 already belongs to another booking
+A| CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 18 at RAISE
+A| ERROR:  LS004: Request reuse-1 already belongs to another booking
+A| CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 18 at RAISE
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              0 |             0 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              1 |             1 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | reuse-1    | passenger-A  | T-TWO
+(1 row)
+
+
+################ 6e. Final function: two different requests for the last seat
+(fresh fixture, lab09.book = sql/book.sql)
+A> BEGIN ISOLATION LEVEL READ COMMITTED;
+A> SELECT lab09.book('last-A', 'passenger-A', 'T-LAST');
+A| BEGIN
+A|  book 
+A| ------
+A|     1
+A| (1 row)
+A| 
+B> BEGIN ISOLATION LEVEL READ COMMITTED;
+B| BEGIN
+B> SELECT lab09.book('last-B', 'passenger-B', 'T-LAST');
+B| ... waiting (Lock:transactionid)
+A> COMMIT;
+A| COMMIT
+B| ... continues
+B| ERROR:  LS001: Trip T-LAST is full
+B| CONTEXT:  PL/pgSQL function lab09.book(text,text,text) line 39 at RAISE
+B> ROLLBACK;
+B| ROLLBACK
+-- result
+     id      |  status   | capacity | reserved_seats | booking_count | counts_agree 
+-------------+-----------+----------+----------------+---------------+--------------
+ T-CANCELLED | Cancelled |        1 |              0 |             0 | t
+ T-LAST      | Scheduled |        1 |              1 |             1 | t
+ T-OTHER     | Scheduled |        2 |              0 |             0 | t
+ T-TWO       | Scheduled |        2 |              0 |             0 | t
+(4 rows)
+
+ id | request_id | passenger_id | trip_id 
+----+------------+--------------+---------
+  1 | last-A     | passenger-A  | T-LAST
+(1 row)
+
+
+################ Back to a fresh fixture with sql/book.sql
+(fresh fixture, lab09.book = sql/book.sql)

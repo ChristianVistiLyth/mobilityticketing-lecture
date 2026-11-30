@@ -1,0 +1,9 @@
+Checking the booking function in one session. Concurrent cases are in README.md.
+BEGIN
+SET
+TRUNCATE TABLE
+UPDATE 4
+CREATE FUNCTION
+DO
+ROLLBACK
+Single-session checks passed. Existing experiment data was restored.
