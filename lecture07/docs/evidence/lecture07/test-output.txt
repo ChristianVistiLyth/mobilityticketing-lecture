@@ -1,0 +1,55 @@
+######## Category=Starter
+  Passed MobilityTicketing.Lecture07.Tests.StarterTests.Measurements_do_not_accumulate_between_runs
+  Passed MobilityTicketing.Lecture07.Tests.StarterTests.Windows_reject_submicrosecond_endpoints(fromTicks: 7, toTicks: 0)
+  Passed MobilityTicketing.Lecture07.Tests.StarterTests.Windows_reject_submicrosecond_endpoints(fromTicks: 0, toTicks: 7) [< 1 ms]
+  Passed MobilityTicketing.Lecture07.Tests.StarterTests.Windows_reject_submicrosecond_endpoints(fromTicks: 7, toTicks: 7) [< 1 ms]
+  Passed MobilityTicketing.Lecture07.Tests.StarterTests.Windows_accept_other_UTC_intervals_and_reject_invalid_bounds
+  Passed MobilityTicketing.Lecture07.Tests.StarterTests.Test_reset_refuses_the_application_database_and_unrelated_databases
+  Passed MobilityTicketing.Lecture07.Tests.StarterTests.Baseline_exposes_five_reads_and_entity_loading
+  Passed MobilityTicketing.Lecture07.Tests.StarterTests.Fixture_contains_four_routes_nine_trips_and_no_bookings
+  Passed MobilityTicketing.Lecture07.Tests.StarterTests.Reset_preserves_tables_outside_lab07
+######## Category=Acceptance
+  Passed MobilityTicketing.Lecture07.Tests.BookingTests.Booking_and_cancellation_share_the_authoritative_trip_boundary
+  Passed MobilityTicketing.Lecture07.Tests.BookingTests.A_request_ID_cannot_be_reused_for_another_trip
+  Passed MobilityTicketing.Lecture07.Tests.BookingTests.Empty_request_ID_is_rejected_before_writing
+  Passed MobilityTicketing.Lecture07.Tests.BookingTests.Concurrent_retries_create_only_one_booking
+  Passed MobilityTicketing.Lecture07.Tests.BookingTests.An_old_snapshot_does_not_authorize_a_new_booking
+  Passed MobilityTicketing.Lecture07.Tests.BookingTests.Retry_returns_the_identical_receipt_with_a_submicrosecond_clock
+  Passed MobilityTicketing.Lecture07.Tests.BookingTests.Retrying_a_request_returns_its_original_receipt_even_after_cancellation
+  Passed MobilityTicketing.Lecture07.Tests.BookingTests.Booking_a_scheduled_trip_persists_a_receipt
+  Passed MobilityTicketing.Lecture07.Tests.BookingTests.Cancelled_and_missing_trips_cannot_be_booked
+  Passed MobilityTicketing.Lecture07.Tests.SnapshotTests.Failed_publication_leaves_no_partial_snapshot_and_preserves_previous_ones
+  Passed MobilityTicketing.Lecture07.Tests.SnapshotTests.Republishing_an_ID_is_a_retry_and_does_not_replace_history
+  Passed MobilityTicketing.Lecture07.Tests.SnapshotTests.Cancellation_and_rename_leave_the_published_values_unchanged
+  Passed MobilityTicketing.Lecture07.Tests.SnapshotTests.Published_snapshot_survives_a_new_application_instance
+  Passed MobilityTicketing.Lecture07.Tests.SnapshotTests.Missing_snapshot_is_explicit_and_a_read_never_publishes
+  Passed MobilityTicketing.Lecture07.Tests.SnapshotTests.Concurrent_publication_retries_produce_one_stable_snapshot
+  Passed MobilityTicketing.Lecture07.Tests.SnapshotTests.Reusing_an_ID_with_another_window_is_an_explicit_conflict
+  Passed MobilityTicketing.Lecture07.Tests.SnapshotTests.Stored_read_uses_one_query_without_loading_source_entities_or_writing
+  Passed MobilityTicketing.Lecture07.Tests.SnapshotTests.Invalid_publication_input_writes_nothing
+  Passed MobilityTicketing.Lecture07.Tests.SnapshotTests.Multiple_IDs_and_windows_do_not_overwrite_each_other
+  Passed MobilityTicketing.Lecture07.Tests.LiveBoardTests.Large_fixture_keeps_every_route_and_a_bounded_number_of_reads
+  Passed MobilityTicketing.Lecture07.Tests.LiveBoardTests.Repeated_cancellation_and_missing_ID_do_not_change_anything_else
+  Passed MobilityTicketing.Lecture07.Tests.LiveBoardTests.A_day_without_departures_still_returns_every_route
+  Passed MobilityTicketing.Lecture07.Tests.LiveBoardTests.Other_windows_include_the_lower_bound_and_exclude_the_upper_bound(fh: 7, fm: 0, th: 8, tm: 0, r1: 1, h1: 7, m1: 0, r2: 0, h2: 0, m2: 0, r3: 0)
+  Passed MobilityTicketing.Lecture07.Tests.LiveBoardTests.Other_windows_include_the_lower_bound_and_exclude_the_upper_bound(fh: 5, fm: 45, th: 6, tm: 0, r1: 1, h1: 5, m1: 59, r2: 0, h2: 0, m2: 0, r3: 1)
+  Passed MobilityTicketing.Lecture07.Tests.LiveBoardTests.Other_windows_include_the_lower_bound_and_exclude_the_upper_bound(fh: 6, fm: 20, th: 7, tm: 0, r1: 1, h1: 6, m1: 20, r2: 1, h2: 6, m2: 40, r3: 0)
+  Passed MobilityTicketing.Lecture07.Tests.LiveBoardTests.Live_board_reduces_roundtrips_and_reports_actual_reads
+  Passed MobilityTicketing.Lecture07.Tests.LiveBoardTests.Reading_the_board_changes_no_tables
+  Passed MobilityTicketing.Lecture07.Tests.LiveBoardTests.Rename_is_visible_on_the_next_live_read
+  Passed MobilityTicketing.Lecture07.Tests.LiveBoardTests.Invalid_input_is_rejected_without_changing_data
+  Passed MobilityTicketing.Lecture07.Tests.LiveBoardTests.Cancellation_changes_the_live_board_but_preserves_the_trip_and_other_routes
+  Passed MobilityTicketing.Lecture07.Tests.LiveBoardTests.Morning_board_matches_the_four_literal_expected_rows
+  Passed MobilityTicketing.Lecture07.Tests.TimeWindowTests.Whole_microsecond_boundaries_are_applied_exactly(fromTicks: 10, toTicks: 10, count: 2, nextHour: 6, nextMinute: 20)
+  Passed MobilityTicketing.Lecture07.Tests.TimeWindowTests.Whole_microsecond_boundaries_are_applied_exactly(fromTicks: 0, toTicks: 10, count: 3, nextHour: 6, nextMinute: 0)
+  Passed MobilityTicketing.Lecture07.Tests.TimeWindowTests.Whole_microsecond_boundaries_are_applied_exactly(fromTicks: 10, toTicks: 0, count: 1, nextHour: 6, nextMinute: 20)
+  Passed MobilityTicketing.Lecture07.Tests.TimeWindowTests.Finer_precision_is_rejected_before_queries_or_writes(fromTicks: 0, toTicks: 7)
+  Passed MobilityTicketing.Lecture07.Tests.TimeWindowTests.Finer_precision_is_rejected_before_queries_or_writes(fromTicks: 7, toTicks: 7)
+  Passed MobilityTicketing.Lecture07.Tests.TimeWindowTests.Finer_precision_is_rejected_before_queries_or_writes(fromTicks: 7, toTicks: 0)
+  Passed MobilityTicketing.Lecture07.Tests.TimeWindowTests.A_microsecond_window_survives_storage_and_identical_publication_retries
+######## Category=Student
+  Passed MobilityTicketing.Lecture07.Tests.StudentTests.Parallel_cancellations_of_one_trip_report_one_cancellation
+  Passed MobilityTicketing.Lecture07.Tests.StudentTests.A_revised_plan_records_the_changes_and_the_morning_plan_keeps_the_old_values
+  Passed MobilityTicketing.Lecture07.Tests.StudentTests.A_failed_publication_can_be_retried_with_the_same_ID
+  Passed MobilityTicketing.Lecture07.Tests.StudentTests.Rename_trims_the_name_and_rejects_a_name_of_only_spaces
+  Passed MobilityTicketing.Lecture07.Tests.StudentTests.Two_different_plans_published_at_the_same_time_keep_their_own_window_and_rows

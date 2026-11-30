@@ -1,60 +1,41 @@
-# MobilityTicketing: Lecture 7 starter
+# Lecture 7: Route overview with EF Core
 
-Build a live departure board, saved dispatch plans and booking operations. The [application contract](docs/contract.md) defines the required behavior.
+A live departure board, saved dispatch plans and booking, on the teacher's lecture 7 starter. It has its own .NET 8 app and its own PostgreSQL in Docker, so it doesn't use the root `compose.yaml`. The [application contract](docs/contract.md) is the teacher's.
 
-You need Docker Desktop with Compose. Run these commands from this directory:
+| What | Where |
+| --- | --- |
+| Design, two designs compared, transaction boundaries | [docs/design.md](docs/design.md) |
+| Measurements, check sequence and tests | [docs/evidence/lecture07/README.md](docs/evidence/lecture07/README.md) |
+| The six methods | [src/MobilityTicketing.Lecture07/StudentApplication.cs](src/MobilityTicketing.Lecture07/StudentApplication.cs) |
+| Queries | [Queries/LiveRouteOverviewQuery.cs](src/MobilityTicketing.Lecture07/Queries/LiveRouteOverviewQuery.cs), [Queries/PublishedPlanQuery.cs](src/MobilityTicketing.Lecture07/Queries/PublishedPlanQuery.cs) |
+| Commands | [Commands/TripCommands.cs](src/MobilityTicketing.Lecture07/Commands/TripCommands.cs), [Commands/PublishPlanCommand.cs](src/MobilityTicketing.Lecture07/Commands/PublishPlanCommand.cs) |
+| Plan storage | [03-read-model.sql](database/postgres/lecture07/03-read-model.sql), [Data/PublishedPlan.cs](src/MobilityTicketing.Lecture07/Data/PublishedPlan.cs), [Data/LectureDbContext.ReadModels.cs](src/MobilityTicketing.Lecture07/Data/LectureDbContext.ReadModels.cs) |
+| My tests | [tests/.../StudentTests.cs](tests/MobilityTicketing.Lecture07.Tests/StudentTests.cs) |
 
-```sh
+The first commit in the pull request is the starter as it was, without its GitHub Actions workflow. My changes are the files above, plus `run_demo.sh` and the evidence. I left the rest of the starter alone.
+
+## Run it
+
+You only need Docker Desktop. The project pins .NET SDK 8.0.426, and it builds and runs inside Docker. Run from this folder:
+
+```bash
+cd lecture07
 docker compose up -d --wait postgres
 docker compose build app tests
 docker compose run --rm app reset
-docker compose run --rm app baseline
 docker compose run --rm tests --filter Category=Starter
-```
-
-The fixture contains four routes and nine trips. The default window is 23 October 2026, 06:00 to 07:00 UTC. `baseline` uses lazy loading and saves its SQL and results in `docs/evidence/lecture07/logs/`.
-
-Implement the six methods in `StudentApplication.cs`, and put your snapshot schema in `database/postgres/lecture07/03-read-model.sql`. Use your own command and query classes. The [contract](docs/contract.md) defines the required behavior. Keep your design note in `docs/design.md` and your measurements in `docs/evidence/lecture07/README.md`.
-
-After editing code or SQL, rebuild with `docker compose build app tests`. Run `reset` to apply schema changes. It recreates `lab07` and clears bookings and published plans. Tests reset their own database, `mobility_l07_test`.
-
-Once implemented, try this sequence. The initial reset makes it repeatable:
-
-```sh
-docker compose run --rm app reset
-docker compose run --rm app overview
-docker compose run --rm app publish morning
-docker compose run --rm app book T201 campus-1
-docker compose run --rm app book T201 campus-1
-docker compose run --rm app cancel T102
-docker compose run --rm app rename R1 "City Ring"
-docker compose run --rm app book T102 cancelled-1
-docker compose run --rm app overview
-docker compose run --rm app snapshot morning
-docker compose run --rm app publish revised
-docker compose run --rm app snapshot revised
-```
-
-The T201 calls return `Booked` and then `AlreadyBooked`, with the same receipt. Booking T102 returns `Cancelled` with exit code 2. The live board shows the cancellation and new route name. The saved `morning` plan keeps its original values; `revised` records the changes.
-
-Compare the reads with more data:
-
-```sh
-docker compose run --rm app reset
-docker compose run --rm app scale
-docker compose run --rm app baseline
-docker compose run --rm app overview
-```
-
-This fixture has 200 routes and 100,000 trips. Keep the SQL logs and record the executed reads and loaded entities for both sizes.
-
-Run the implementation checks and your own tests:
-
-```sh
 docker compose run --rm tests --filter Category=Acceptance
 docker compose run --rm tests --filter Category=Student
+sh run_demo.sh
 ```
 
-The nine Starter checks pass before you begin. Acceptance checks fail until the application is implemented. `StudentTests.cs` starts empty: add at least four tests and check that they actually run.
+- **Rebuild:** after a code or SQL change, run `docker compose build app tests` again.
+- **Reset:** `reset` recreates `lab07` with my plan tables, and clears bookings and plans. The tests reset their own database, `mobility_l07_test`.
+- **Demo:** `run_demo.sh` runs the check sequence and the measurements at both sizes. It takes about 4 minutes, because every command starts a new container.
+- **Stop:** `docker compose stop`.
 
-For startup problems, check `docker compose logs postgres`. Stop the lab with `docker compose stop`.
+## In short
+
+- The live board is one SQL statement that projects into `RouteOverviewDto`. 1 read and 0 entities, against the baseline's 201 reads and 100,000 Trip entities on the large fixture.
+- A published plan is a copy in `published_plans` and `published_plan_rows`. A rename or cancellation doesn't touch it, and reading it is 1 statement.
+- Booking and publication are one transaction each, with an advisory lock on the request or plan ID for retries. Booking and cancellation lock the same trip row.
