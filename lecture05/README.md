@@ -11,9 +11,9 @@ Postgres is still the source of truth for routes, trips, products and tickets. I
 | The array query bug | [mongodb/search_bug.js](mongodb/search_bug.js) |
 | Updating duplicated data | [mongodb/updates.js](mongodb/updates.js) |
 | Document growth | [mongodb/growth.js](mongodb/growth.js) |
-| One document per departure | [mongodb/alternative.js](mongodb/alternative.js) |
+| One document per departure: build, and compare with the first model | [mongodb/build_by_trip.js](mongodb/build_by_trip.js), [mongodb/alternative.js](mongodb/alternative.js) |
 
-The first commit in the pull request is the teacher's starter as it was. The `.example` templates became the scripts above, and `journey_search.js` is new.
+The first commit in the pull request is the teacher's starter as it was. The `.example` templates became the scripts above. `journey_search.js` and `build_by_trip.js` are new.
 
 ## Reproduce
 
@@ -29,9 +29,11 @@ docker compose exec -T mongo mongosh --quiet --file /scripts/lecture05/growth.js
 docker compose exec -T mongo mongosh --quiet --file /scripts/lecture05/alternative.js
 ```
 
-`MSYS_NO_PATHCONV=1` is only needed in Git Bash on Windows. Without it, Git Bash turns `/scripts/...` into a Windows path and mongosh can't find the file. `sh scripts/db-reset.sh` also loads the Mongo fixture again.
+`MSYS_NO_PATHCONV=1` is only needed in Git Bash on Windows. Without it, Git Bash turns `/scripts/...` into a Windows path and mongosh can't find the file.
 
-`updates.js` and `alternative.js` reset the fixture themselves, so the order doesn't matter. `search.js` and `search_bug.js` only read and expect the fixture.
+`reset.js` loads the six fixture documents and empties `journey_search_by_trip`. `build_by_trip.js` builds that collection again from the fixture. `sh scripts/db-reset.sh` runs both.
+
+`updates.js` and `alternative.js` reset the fixture themselves and rebuild `journey_search_by_trip` at the end, so the order doesn't matter. `search.js` and `search_bug.js` only read and expect the fixture.
 
 ## 1. Schema validator
 
@@ -140,7 +142,7 @@ How I would limit it: one document per stop pair *per service date*, which the m
 
 ## 6. One document per departure
 
-[alternative.js](mongodb/alternative.js) builds `journey_search_by_trip` with one document per dated trip and stop pair. The `_id` is `LAB05:` + city + route + origin + destination + trip, for example `LAB05:CPH:LINE-M2:STOP-NORREPORT:STOP-AIRPORT:LAB05-T-OK`. The same departure always gets the same id, so building the collection twice can't create duplicates.
+[build_by_trip.js](mongodb/build_by_trip.js) builds `journey_search_by_trip` with one document per dated trip and stop pair, and [alternative.js](mongodb/alternative.js) compares it with the first model. The `_id` is `LAB05:` + city + route + origin + destination + trip, for example `LAB05:CPH:LINE-M2:STOP-NORREPORT:STOP-AIRPORT:LAB05-T-OK`. The same departure always gets the same id, so building the collection twice can't create duplicates.
 
 ```text
 { documents: 10, copiesOfLAB05_T_OK: 2 }
@@ -167,4 +169,12 @@ Cancelling LAB05-T-OK in the new model is a normal `updateMany({ tripId: "LAB05-
 
 ### Which model I would continue with
 
-TODO: decide before merging.
+I would continue with `journey_search_by_trip`, one document per departure. Next week's Redis cache is built on it.
+
+- **The search is easier to get right.** It is a plain `$match` on the departure's own fields, so the array mistake from section 3 can't happen.
+- **The most common change is simple.** In a timetable, trips get cancelled or delayed all the time. In this model that is a normal update on `tripId`, with no `arrayFilters`.
+- **No growth problem.** Each document is one departure, so it stays small however busy the route is.
+
+The price is copied into every departure, so a price change touches more documents (7 instead of 4 here). I think that is fine, because prices change rarely and trips change every day. A trip that serves several stop pairs is still copied once per pair, so a cancellation still has to reach every copy, just like in the first model.
+
+An index on `cityId`, `fromStopId`, `toStopId` and `departureUtc` would let MongoDB use the index for both the filter and the sort. I haven't added it, because indexes come in a later lecture.

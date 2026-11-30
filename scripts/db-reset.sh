@@ -34,7 +34,9 @@ for file in $migrations; do
     docker compose exec -T postgres psql -U mobility -d mobility -v ON_ERROR_STOP=1 < "$file"
 done
 
-# down -v also removed the MongoDB volume, so load the lecture 5 fixture again.
+# down -v also removed the MongoDB volume, so load the lecture 5 fixture again and
+# build the one-document-per-departure model from it.
 # MSYS_NO_PATHCONV stops Git Bash on Windows from rewriting the container path.
 echo "== loading the lecture 5 MongoDB fixture"
 MSYS_NO_PATHCONV=1 docker compose exec -T mongo mongosh --quiet --file /scripts/lecture05/reset.js
+MSYS_NO_PATHCONV=1 docker compose exec -T mongo mongosh --quiet --file /scripts/lecture05/build_by_trip.js

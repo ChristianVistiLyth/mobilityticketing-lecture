@@ -85,5 +85,6 @@ printjson(
     .toArray(),
 );
 
-print("== Back to the fixture");
+print("== Back to the fixture, and rebuild journey_search_by_trip from it");
 reset();
+load("/scripts/lecture05/build_by_trip.js");
