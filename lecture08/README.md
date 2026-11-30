@@ -9,7 +9,7 @@ The teacher's lecture 8 starter: PostgreSQL 17 in Docker with 120,008 trips and 
 | The two index candidates (one active at a time) | [queries/indexes.sql](queries/indexes.sql) |
 | Plan files from every measurement | [docs/](docs/) |
 
-The first commit in the pull request is the starter as it was. I only changed `candidate.sql` and `indexes.sql`, filled in `docs/evidence.md` and added the plan files. `baseline.sql`, `setup.sql` and `run.sh` are unchanged, as the starter asks.
+The first commit in the pull request is the starter as it was. I changed `candidate.sql` and `indexes.sql`, filled in `docs/evidence.md`, added the plan files and replaced the starter README with this one. `baseline.sql`, `setup.sql` and `run.sh` are unchanged, as the starter asks.
 
 ## Run it
 
