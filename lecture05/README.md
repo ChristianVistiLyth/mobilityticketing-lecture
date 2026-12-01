@@ -152,12 +152,14 @@ Document A from the first model becomes four documents. Each one holds a single 
 
 ```mermaid
 flowchart LR
-    A["journey_search, document A<br/>CPH, LINE-M2, Nørreport → Airport, 2 Oct<br/>price 36.00 DKK<br/>departures: T-EARLY, T-CANCEL, T-OK, T-EDGE"]
+    A["journey_search, document A<br/>CPH, LINE-M2<br/>Nørreport → Airport, 2 Oct<br/>price 36.00 DKK<br/>departures: T-EARLY, T-CANCEL,<br/>T-OK, T-EDGE"]
     subgraph byTrip["journey_search_by_trip"]
+        direction TB
         a1["Nørreport → Airport<br/>T-EARLY, Scheduled, 36.00"]
         a2["Nørreport → Airport<br/>T-CANCEL, Cancelled, 36.00"]
         a3["Nørreport → Airport<br/>T-OK, Scheduled, 36.00"]
         a4["Nørreport → Airport<br/>T-EDGE, Scheduled, 36.00"]
+        a1 ~~~ a2 ~~~ a3 ~~~ a4
     end
     A -->|"build_by_trip.js"| byTrip
 ```

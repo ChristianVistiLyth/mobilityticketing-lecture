@@ -135,7 +135,7 @@ flowchart LR
 ```mermaid
 flowchart TB
     q["Search: R-7, 23 Oct (UTC),<br/>order by departure, id, limit 20"]
-    subgraph idx["trips_route_scheduled_departure_idx"]
+    subgraph idx["The chosen index"]
         e1["R-6, every day"] --- e2["R-7, earlier days"] --- e3["R-7, 23 Oct, departure 1"] --- e4["R-7, 23 Oct, departures 2 to 19"] --- e5["R-7, 23 Oct, departure 20"] --- e6["R-7, 23 Oct, departures 21 to 38"] --- e7["R-7, later days"]
     end
     q -->|"jump straight here"| e3
@@ -170,8 +170,8 @@ flowchart LR
     R[("Redis<br/>search cache, lecture 6")]
     M[("MongoDB<br/>journey_search_by_trip, lecture 5")]
     PG[("Postgres<br/>source of truth")]
-    P -->|"1. search, Redis first"| R
-    P -->|"2. on a miss"| M
+    P -->|"search, Redis first"| R
+    P -->|"on a miss"| M
     P ==>|"book, lecture 9"| PG
     PG -.-|"nothing keeps them in step"| M
 ```

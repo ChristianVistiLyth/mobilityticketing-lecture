@@ -15,14 +15,14 @@ All output is from one run of [run_demo.sh](../../../run_demo.sh): [demo-output.
 The two reads on the large fixture:
 
 ```mermaid
-flowchart LR
-    subgraph base["Baseline: lazy loading"]
-        direction TB
-        b1["1 query: all 200 routes"] --> b2["1 query per route for its trips<br/>200 queries"] --> b3["100,000 Trip entities in memory"] --> b4["Filter and count in the application"]
-    end
+flowchart TB
     subgraph live["Live board: projection"]
         direction TB
         l1["1 SQL statement"] --> l2["Count and earliest departure per route,<br/>from the trips_route_window index"] --> l3["200 rows into RouteOverviewDto<br/>0 entities, 41 ms"]
+    end
+    subgraph base["Baseline: lazy loading"]
+        direction TB
+        b1["1 query: all 200 routes"] --> b2["1 query per route for its trips<br/>200 queries"] --> b3["100,000 Trip entities in memory"] --> b4["Filter and count in the application"]
     end
 ```
 
