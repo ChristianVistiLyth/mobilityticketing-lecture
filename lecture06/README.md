@@ -79,6 +79,29 @@ PASS  an end that is not after the start is rejected
 3. On a miss, call MongoDB and count the call. An empty result is cached too.
 4. Save `{ schemaVersion: 2, cachedAtUtc, items }` with one `SET` that carries the expiry (20 seconds by default). Value and expiry are never written separately. A read never renews the expiry, so a popular key still expires.
 
+The three paths, with the times from section 4 and section 6:
+
+```mermaid
+sequenceDiagram
+    participant S as Search
+    participant R as Redis
+    participant M as MongoDB
+    S->>R: GET the search key
+    alt hit with a valid value
+        R-->>S: items, 0 MongoDB calls (54 ms)
+    else miss, or a value I can't use
+        R-->>S: nothing, or invalid
+        S->>M: search journey_search_by_trip
+        M-->>S: items (181 ms)
+        S->>R: SET key value EX 20
+    else Redis is down
+        R--xS: fails at once (FailFast)
+        S->>M: search journey_search_by_trip
+        M-->>S: items (124 ms)
+        Note over S,R: no SET, because Redis just failed
+    end
+```
+
 Failures:
 
 | Situation | What it does |
@@ -113,6 +136,26 @@ With a 5 minute expiry:
 | Uncached search | `[]` |
 | Cached search before the key expires | `LAB05-T-OK` from Redis (hit) |
 | `DEL` the exact key, then the cached search | `[]` from MongoDB (miss) |
+
+```mermaid
+sequenceDiagram
+    participant S as Passenger's search
+    participant R as Redis
+    participant M as MongoDB
+    S->>R: GET key
+    R-->>S: miss
+    S->>M: search
+    M-->>S: LAB05-T-OK
+    S->>R: SET key, 5 minute expiry
+    Note over M: I cancel every copy of LAB05-T-OK
+    S->>R: the same search
+    R-->>S: hit, LAB05-T-OK, a cancelled trip
+    Note over R: I DEL the exact key
+    S->>R: the same search
+    R-->>S: miss
+    S->>M: search
+    M-->>S: nothing
+```
 
 - **What the passenger saw.** Before I deleted the key, the passenger was shown a trip that was already cancelled, and could go to the platform for nothing. After the delete the search went to MongoDB and returned `[]`. Deleting a cached value that should no longer be used is cache invalidation.
 - **If MongoDB hadn't got the cancellation yet.** Deleting the Redis key would not help. The next miss would read the old data from MongoDB and put it back in Redis for another 20 seconds. Invalidation only works in the right order: first the source is updated (Postgres, then the MongoDB copy), then the Redis key is deleted.

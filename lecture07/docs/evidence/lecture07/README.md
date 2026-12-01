@@ -12,6 +12,20 @@ All output is from one run of [run_demo.sh](../../../run_demo.sh): [demo-output.
 | 200 routes / 100,000 trips | Live board | 1 | 0 | 0 | [live-200-routes.sql](sql/live-200-routes.sql) |
 | 4 routes / 9 trips | Published plan | 1 | 0 | 0 | [snapshot-morning.sql](sql/snapshot-morning.sql) |
 
+The two reads on the large fixture:
+
+```mermaid
+flowchart LR
+    subgraph base["Baseline: lazy loading"]
+        direction TB
+        b1["1 query: all 200 routes"] --> b2["1 query per route for its trips<br/>200 queries"] --> b3["100,000 Trip entities in memory"] --> b4["Filter and count in the application"]
+    end
+    subgraph live["Live board: projection"]
+        direction TB
+        l1["1 SQL statement"] --> l2["Count and earliest departure per route,<br/>from the trips_route_window index"] --> l3["200 rows into RouteOverviewDto<br/>0 entities, 41 ms"]
+    end
+```
+
 **The baseline is an N+1.** It reads the routes, and lazy loading then runs one query per route for its trips. It loads every trip of every route into memory, also the ones outside the window, and filters in C#. With 200 routes that is 201 queries and 100,000 Trip objects.
 
 **The live board is one statement.** It projects straight into `RouteOverviewDto`, so EF never creates entities. The count and the earliest departure are two correlated subqueries per route, and PostgreSQL answers both from the `trips_route_window` index:

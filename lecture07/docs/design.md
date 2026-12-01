@@ -29,6 +29,16 @@ I chose A. The board can be asked for any window up to 24 hours, down to the mic
 
 A published plan is different, because it has to keep the values it showed. So publishing copies the rows into `published_plans` and `published_plan_rows`. Those rows don't reference routes or trips, so a rename or cancellation can't change them. A new plan ID captures the new values.
 
+What the check sequence shows. `morning` was published before I cancelled T102 and renamed R1:
+
+```mermaid
+flowchart LR
+    CH["cancel T102<br/>rename R1"] --> LIVE[("routes + trips")]
+    LIVE -->|"read every time"| BOARD["Live board<br/>R1: City Ring, 1 trip, 06:20"]
+    LIVE -->|"copied once, when morning was published"| PLAN[("published_plans<br/>+ published_plan_rows")]
+    PLAN --> SNAP["Plan morning<br/>R1: City Loop, 2 trips, 06:00"]
+```
+
 ## Transaction boundaries, rules and retries
 
 - **Booking** is one transaction.

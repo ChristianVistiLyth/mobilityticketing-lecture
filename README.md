@@ -67,6 +67,40 @@ The booking row is only inserted if that update changed a row. A unique `request
 
 This was the open limitation in CA1.
 
+**Two passengers, one seat.** First the version that reads, decides and then writes (experiment 1a):
+
+```mermaid
+sequenceDiagram
+    participant A as Passenger A
+    participant T as Trip T-LAST (1 seat)
+    participant B as Passenger B
+    A->>T: read reserved_seats
+    T-->>A: 0, a seat is free
+    B->>T: read reserved_seats
+    T-->>B: 0, a seat is free
+    A->>T: write 0 + 1, insert booking, commit
+    B->>T: write its old 0 + 1, insert booking, commit
+    Note over A,B: 2 bookings, but the counter says 1
+```
+
+Then my function, where the update decides (experiment 2a):
+
+```mermaid
+sequenceDiagram
+    participant A as Passenger A
+    participant T as Trip T-LAST (1 seat)
+    participant B as Passenger B
+    A->>T: update ... where reserved_seats #lt; capacity
+    T-->>A: 1 row. A holds the row lock until commit
+    A->>T: insert booking (not committed yet)
+    B->>T: update ... where reserved_seats #lt; capacity
+    Note over B: waits for A's row lock
+    A->>T: commit
+    T-->>B: checks the WHERE again, 1 #lt; 1 is false
+    T-->>B: 0 rows, LS001 trip full
+    Note over A,B: 1 booking, counter 1
+```
+
 **Evidence** ([evidence.md](lecture09/docs/evidence.md)):
 - **Read, decide, write fails.** It gave 2 bookings and a counter of 1, and BEGIN/COMMIT and the CHECK didn't stop it ([1a](lecture09/docs/evidence.md#1-the-double-booking)).
 - **The conditional update works.** The second passenger waits on the first passenger's row lock and then gets `LS001` full. If the first rolls back, the second gets the seat (2a, 2b, 6e).
@@ -89,6 +123,29 @@ create index trips_route_scheduled_departure_idx on lab08.trips (route_id, sched
 
 **Why it fits.** Passengers search departures all the time, and the timetable changes rarely. The index has the same columns as the filter and the `ORDER BY`, so PostgreSQL reads the first 20 departures straight from the index and stops, no matter how busy the route is.
 
+**Before.** The baseline search for R-7 on 23 October has to read the whole table:
+
+```mermaid
+flowchart LR
+    b1["Read all 1,001 table pages<br/>120,008 trips"] --> b2["Convert every departure to a date<br/>and throw away 99.97%"] --> b3["Sort the 38 that are left"] --> b4["Return the first 20<br/>60.7 ms"]
+```
+
+**After.** The index is sorted by route, then departure, then id, and only holds Scheduled trips. PostgreSQL jumps to the first R-7 departure on 23 October, reads 20 entries that are already in order, and stops:
+
+```mermaid
+flowchart TB
+    q["Search: R-7, 23 Oct (UTC),<br/>order by departure, id, limit 20"]
+    subgraph idx["trips_route_scheduled_departure_idx"]
+        e1["R-6, every day"] --- e2["R-7, earlier days"] --- e3["R-7, 23 Oct, departure 1"] --- e4["R-7, 23 Oct, departures 2 to 19"] --- e5["R-7, 23 Oct, departure 20"] --- e6["R-7, 23 Oct, departures 21 to 38"] --- e7["R-7, later days"]
+    end
+    q -->|"jump straight here"| e3
+    e5 -->|"20 found, stop"| done["Result, already sorted<br/>0.17 ms, 23 buffers"]
+    classDef read fill:#E1F5EE,stroke:#0F6E56,color:#085041
+    classDef skipped fill:#F1EFE8,stroke:#B4B2A9,color:#5F5E5A
+    class e3,e4,e5 read
+    class e1,e2,e6,e7 skipped
+```
+
 **Evidence** ([evidence.md](lecture08/docs/evidence.md)):
 - **Faster on both routes:**
   - R-7 went from 60.7 ms to 0.17 ms (median of 5).
@@ -104,6 +161,30 @@ create index trips_route_scheduled_departure_idx on lab08.trips (route_id, sched
 - When a trip is cancelled in Postgres, nothing tells MongoDB.
 - Redis only forgets on expiry or a `DEL`. In lecture 6 a passenger was shown a cancelled trip from Redis until I deleted the key ([section 5](lecture06/README.md#5-cancel-a-cached-departure)).
 - A booking is still safe, because Postgres decides (lecture 9). But search can show a trip that can't be booked.
+
+How it looks now:
+
+```mermaid
+flowchart LR
+    P(["Passenger"])
+    R[("Redis<br/>search cache, lecture 6")]
+    M[("MongoDB<br/>journey_search_by_trip, lecture 5")]
+    PG[("Postgres<br/>source of truth")]
+    P -->|"1. search, Redis first"| R
+    P -->|"2. on a miss"| M
+    P ==>|"book, lecture 9"| PG
+    PG -.-|"nothing keeps them in step"| M
+```
+
+What I would try instead:
+
+```mermaid
+flowchart LR
+    C["Timetable change,<br/>for example a cancellation"] --> TX["One Postgres transaction:<br/>update trips + insert an outbox row"]
+    TX --> W["Worker reads the outbox"]
+    W --> M[("MongoDB:<br/>update every copy")]
+    W --> R[("Redis:<br/>DEL the matching keys")]
+```
 
 **What I would check next.**
 1. Write every timetable change to an outbox table in the same Postgres transaction as the change.

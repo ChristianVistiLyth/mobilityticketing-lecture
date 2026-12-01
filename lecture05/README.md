@@ -148,6 +148,20 @@ How I would limit it: one document per stop pair *per service date*, which the m
 { documents: 10, copiesOfLAB05_T_OK: 2 }
 ```
 
+Document A from the first model becomes four documents. Each one holds a single departure on a single stop pair, with its own copy of the price:
+
+```mermaid
+flowchart LR
+    A["journey_search, document A<br/>CPH, LINE-M2, Nørreport → Airport, 2 Oct<br/>price 36.00 DKK<br/>departures: T-EARLY, T-CANCEL, T-OK, T-EDGE"]
+    subgraph byTrip["journey_search_by_trip"]
+        a1["Nørreport → Airport<br/>T-EARLY, Scheduled, 36.00"]
+        a2["Nørreport → Airport<br/>T-CANCEL, Cancelled, 36.00"]
+        a3["Nørreport → Airport<br/>T-OK, Scheduled, 36.00"]
+        a4["Nørreport → Airport<br/>T-EDGE, Scheduled, 36.00"]
+    end
+    A -->|"build_by_trip.js"| byTrip
+```
+
 `searchByTrip()` is a plain `$match` on the fields plus a sort, with no array handling. Both models pass all the test searches and return identical results:
 
 ```text
@@ -156,6 +170,17 @@ all cases return identical results
 ```
 
 Cancelling LAB05-T-OK in the new model is a normal `updateMany({ tripId: "LAB05-T-OK" }, ...)`. It changes 2 documents, the same number as before, but without `arrayFilters`.
+
+```mermaid
+flowchart LR
+    C["Cancel LAB05-T-OK<br/>updateMany on tripId"]
+    C --> d1["Nørreport → Airport<br/>T-OK, now Cancelled"]
+    C --> d2["Nørreport → Central<br/>T-OK, now Cancelled"]
+    d1 --> R["modifiedCount: 2<br/>both searches return nothing"]
+    d2 --> R
+```
+
+The trip serves two stop pairs, so it has two copies, and the update has to reach both.
 
 ### Comparing the two models
 
