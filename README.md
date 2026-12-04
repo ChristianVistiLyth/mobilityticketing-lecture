@@ -147,28 +147,28 @@ create index trips_route_scheduled_departure_idx on lab08.trips (route_id, sched
 
 **Why it fits.** Passengers search departures all the time, and the timetable changes rarely. The index has the same columns as the filter and the `ORDER BY`, so PostgreSQL reads the first 20 departures straight from the index and stops, no matter how busy the route is.
 
-**Before.** The baseline search for R-7 on 23 October has to read the whole table:
-
-```mermaid
-flowchart LR
-    b1["Read all 1,001 table pages<br/>120,008 trips"] --> b2["Convert every departure to a date<br/>and throw away 99.97%"] --> b3["Sort the 38 that are left"] --> b4["Return the first 20<br/>60.7 ms"]
-```
-
-**After.** The index is sorted by route, then departure, then id, and only holds Scheduled trips. PostgreSQL jumps to the first R-7 departure on 23 October, reads 20 entries that are already in order, and stops:
+**Before and after.** The lab measures two routes on 23 October. R-7 is a quiet route with 38 scheduled departures that day. R-0 is the busy route, with 991 that day and about 75% of all trips. The diagram shows the search for the first 20 R-7 departures on 23 October. Yellow is what PostgreSQL reads, and grey is what it skips:
 
 ```mermaid
 flowchart TB
-    q["Search: R-7, 23 Oct (UTC),<br/>order by departure, id, limit 20"]
-    subgraph idx["The chosen index"]
-        e1["R-6, every day"] --- e2["R-7, earlier days"] --- e3["R-7, 23 Oct, departure 1"] --- e4["R-7, 23 Oct, departures 2 to 19"] --- e5["R-7, 23 Oct, departure 20"] --- e6["R-7, 23 Oct, departures 21 to 38"] --- e7["R-7, later days"]
+    subgraph after["After: the sorted index"]
+        direction TB
+        a1["Other routes and earlier days<br/>skipped"] --- a2["Jump straight to R-7, 23 Oct,<br/>departures 1 to 20<br/>read"] --- a3["R-7, 23 Oct, 21 to 38,<br/>later days and other routes<br/>skipped"]
+        a3 ~~~ a4["Already sorted, return 20<br/>0.17 ms, 23 buffers"]
+        a2 -->|"stop after 20"| a4
     end
-    q -->|"jump straight here"| e3
-    e5 -->|"20 found, stop"| done["Result, already sorted<br/>0.17 ms, 23 buffers"]
-    classDef read fill:#E1F5EE,stroke:#0F6E56,color:#085041
+    subgraph before["Before: the whole table"]
+        direction TB
+        b1["Start at the top: trips<br/>of every route and day<br/>read"] --- b2["The 38 R-7 trips on 23 Oct,<br/>spread out between the others<br/>read"] --- b3["More trips of every route and day<br/>read"]
+        b3 --> b4["Throw away 99.97%, sort 38,<br/>return 20<br/>60.7 ms, 1,007 buffers"]
+    end
+    classDef read fill:#FAEEDA,stroke:#854F0B,color:#633806
     classDef skipped fill:#F1EFE8,stroke:#B4B2A9,color:#5F5E5A
-    class e3,e4,e5 read
-    class e1,e2,e6,e7 skipped
+    class b1,b2,b3,a2 read
+    class a1,a3 skipped
 ```
+
+A buffer is one 8 kB page that PostgreSQL read. For R-0 the right side looks the same, only with more grey around it: 0.19 ms and 24 buffers.
 
 **Evidence** ([evidence.md](lecture08/docs/evidence.md)):
 - **Faster on both routes:**
