@@ -123,7 +123,7 @@ Failures:
 | D, `schemaVersion: 1` | morning | MongoDB (invalid) | `LAB05-T-OK` | 1 | 115 ms |
 | D, JSON without `items` | morning | MongoDB (invalid) | `LAB05-T-OK` | 1 | 120 ms |
 
-After test C the key had a new expiry (`TTL 20`). After test D the bad value was replaced by a valid one (`{"schemaVersion":2,...`). The times are for the search only. Starting the program and connecting adds about 230-800 ms. All outputs are in [results.txt](results.txt).
+After test C the key had a new expiry (`TTL 19` or `20`, depending on how long the program took to start). After test D the bad value was replaced by a valid one (`{"schemaVersion":2,...`). The times are for the search only. Starting the program and connecting adds about 230-1100 ms. All outputs are in [results.txt](results.txt).
 
 ## 5. Cancel a cached departure
 
