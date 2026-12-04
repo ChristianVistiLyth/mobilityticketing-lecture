@@ -147,20 +147,29 @@ create index trips_route_scheduled_departure_idx on lab08.trips (route_id, sched
 
 **Why it fits.** Passengers search departures all the time, and the timetable changes rarely. The index has the same columns as the filter and the `ORDER BY`, so PostgreSQL reads the first 20 departures straight from the index and stops, no matter how busy the route is.
 
-**Before and after.** The lab measures two routes on 23 October. R-7 is a quiet route with 38 scheduled departures that day. R-0 is the busy route, with 991 that day and about 75% of all trips. The diagram shows the search for the first 20 R-7 departures on 23 October. Yellow is what PostgreSQL reads, and grey is what it skips:
+**Before and after.** The lab measures two routes on 23 October. R-7 is a quiet route with 38 scheduled departures that day. R-0 is the busy route, with 991 that day and about 75% of all trips. Both sides start with the same search: the first 20 R-7 departures on 23 October. Yellow is what PostgreSQL reads, and grey is what it skips:
 
 ```mermaid
 flowchart TB
     subgraph after["After: the sorted index"]
         direction TB
-        a1["Other routes and earlier days<br/>skipped"] --- a2["Jump straight to R-7, 23 Oct,<br/>departures 1 to 20<br/>read"] --- a3["R-7, 23 Oct, 21 to 38,<br/>later days and other routes<br/>skipped"]
-        a3 ~~~ a4["Already sorted, return 20<br/>0.17 ms, 23 buffers"]
+        aq["Find the first 20<br/>R-7 departures<br/>on 23 Oct"]
+        a1["Other routes<br/>and earlier days<br/>in the index<br/>skipped"]
+        a2["R-7 on 23 Oct,<br/>departures 1 to 20,<br/>already in order<br/>read"]
+        a3["Departures 21 to 38,<br/>later days and<br/>other routes<br/>skipped"]
+        a4["Nothing to sort,<br/>return 20<br/>0.17 ms,<br/>23 buffers"]
+        aq ~~~ a1 ~~~ a2 ~~~ a3 ~~~ a4
+        aq -->|"jump straight here"| a2
         a2 -->|"stop after 20"| a4
     end
     subgraph before["Before: the whole table"]
         direction TB
-        b1["Start at the top: trips<br/>of every route and day<br/>read"] --- b2["The 38 R-7 trips on 23 Oct,<br/>spread out between the others<br/>read"] --- b3["More trips of every route and day<br/>read"]
-        b3 --> b4["Throw away 99.97%, sort 38,<br/>return 20<br/>60.7 ms, 1,007 buffers"]
+        bq["Find the first 20<br/>R-7 departures<br/>on 23 Oct"]
+        b1["Start at the top:<br/>trips of every<br/>route and day<br/>read"]
+        b2["The 38 R-7 trips<br/>on 23 Oct, mixed<br/>in with the others<br/>read"]
+        b3["More trips,<br/>to the end<br/>of the table<br/>read"]
+        b4["Throw away 99.97%,<br/>sort 38, return 20<br/>60.7 ms,<br/>1,007 buffers"]
+        bq --> b1 --> b2 --> b3 --> b4
     end
     classDef read fill:#FAEEDA,stroke:#854F0B,color:#633806
     classDef skipped fill:#F1EFE8,stroke:#B4B2A9,color:#5F5E5A
