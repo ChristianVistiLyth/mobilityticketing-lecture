@@ -6,10 +6,10 @@
 
 ## Where to find the work
 
-- **Lecture 1: model, workload map and queries:** [README](lecture01/README.md) · [ER diagram](lecture01/README.md#er-diagram) · [schema](lecture01/init/001_relational_baseline.sql) · [queries](lecture01/queries/003_queries.sql.example)
-- **Lecture 2: constraints and tests:** [README](lecture02/README.md) · [integrity map](lecture02/integrity-map.md) · [migration](lecture02/migrations/011_ticketing_integrity.sql) · [tests](lecture02/tests/011_ticketing_integrity_test.sql)
-- **Lecture 3: reporting experiment and comparison:** [README](lecture03/README.md) · [migrations](lecture03/migrations/) · [comparison](lecture03/experiments/reporting_comparison.sql)
-- **Lecture 4: migration stages and verification:** [README](lecture04/README.md) · [migrations](lecture04/migrations/) · [full run](lecture04/experiments/run_lab.sh)
+- **Lecture 1 (week 35): model, workload map and queries:** [README](lecture01/README.md) · [ER diagram](lecture01/README.md#er-diagram) · [schema](lecture01/init/001_relational_baseline.sql) · [queries](lecture01/queries/003_queries.sql.example)
+- **Lecture 2 (week 36): constraints and tests:** [README](lecture02/README.md) · [integrity map](lecture02/integrity-map.md) · [migration](lecture02/migrations/011_ticketing_integrity.sql) · [tests](lecture02/tests/011_ticketing_integrity_test.sql)
+- **Lecture 3 (week 37): reporting experiment and comparison:** [README](lecture03/README.md) · [migrations](lecture03/migrations/) · [comparison](lecture03/experiments/reporting_comparison.sql)
+- **Lecture 4 (week 38): migration stages and verification:** [README](lecture04/README.md) · [migrations](lecture04/migrations/) · [full run](lecture04/experiments/run_lab.sh)
 
 ## Two decisions worth discussing
 
