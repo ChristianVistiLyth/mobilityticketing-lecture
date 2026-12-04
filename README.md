@@ -2,10 +2,24 @@
 
 Database work for the MobilityTicketing lectures. Everything for one lecture is in its folder, `lecture01` to `lecture09`.
 
-| Assignment | Lectures | Review guide |
-| --- | --- | --- |
-| Compulsory Assignment 2 | `lecture05` to `lecture09` | [Below in this README](#compulsory-assignment-2-review-guide) |
-| Compulsory Assignment 1 | `lecture01` to `lecture04` | [CA1-review-guide.md](CA1-review-guide.md) |
+| Assignment | Lectures | Weeks | Review guide |
+| --- | --- | --- | --- |
+| Compulsory Assignment 2 | `lecture05` to `lecture09` | 40 to 45 | [Below in this README](#compulsory-assignment-2-review-guide) |
+| Compulsory Assignment 1 | `lecture01` to `lecture04` | 35 to 38 | [CA1-review-guide.md](CA1-review-guide.md) |
+
+| Lecture | Week | Topic | Assignment | Runs on |
+| --- | --- | --- | --- | --- |
+| [lecture01](lecture01/README.md) | 35 | Relational model, workload map and queries | CA1 | Root Postgres |
+| [lecture02](lecture02/README.md) | 36 | Constraints and tests | CA1 | Root Postgres |
+| [lecture03](lecture03/README.md) | 37 | Where reporting logic runs | CA1 | Root Postgres |
+| [lecture04](lecture04/README.md) | 38 | Changing product identity | CA1 | Root Postgres |
+| [lecture05](lecture05/README.md) | 40 | MongoDB journey search | CA2 | Root MongoDB |
+| [lecture06](lecture06/README.md) | 41 | Redis cache | CA2 | Root MongoDB and Redis |
+| [lecture07](lecture07/README.md) | 43 | Route overview with EF Core | CA2 | Its own Postgres |
+| [lecture08](lecture08/README.md) | 44 | Query optimization | CA2 | Its own Postgres |
+| [lecture09](lecture09/README.md) | 45 | Transactions: the last seat | CA2 | Its own Postgres |
+
+Week 39 was the CA1 hand-in. Week 42 was the autumn holiday. Weeks 46 and 47 are not part of CA2, so they aren't in this repo.
 
 ## Setup and reset
 
@@ -48,11 +62,11 @@ Their READMEs have the rest. Each lecture is reset by its own `reset` command. L
 
 ## Where to find the work
 
-- **NoSQL, lecture 5: journey-search document model:** [README](lecture05/README.md) · [search](lecture05/mongodb/journey_search.js) · [array bug](lecture05/README.md#3-a-query-that-looks-right-but-isnt) · [changing duplicated data](lecture05/README.md#4-updating-duplicated-data) · [the two models compared](lecture05/README.md#comparing-the-two-models)
-- **Key-value, lecture 6: Redis cache:** [README](lecture06/README.md) · [cache-aside](lecture06/CacheLab/CachedJourneySearch.cs) · [cache key](lecture06/CacheLab/CacheKey.cs) · [a cancelled trip in the cache](lecture06/README.md#5-cancel-a-cached-departure) · [Redis stopped](lecture06/README.md#6-stop-redis) · [all output](lecture06/results.txt)
-- **Design optimization, lecture 7: route overview:** [README](lecture07/README.md) · [design](lecture07/docs/design.md) · [measurements](lecture07/docs/evidence/lecture07/README.md) · [live query](lecture07/src/MobilityTicketing.Lecture07/Queries/LiveRouteOverviewQuery.cs) · [my tests](lecture07/tests/MobilityTicketing.Lecture07.Tests/StudentTests.cs)
-- **Query optimization, lecture 8: departure search:** [README](lecture08/README.md) · [evidence and decision](lecture08/docs/evidence.md) · [query](lecture08/queries/candidate.sql) · [indexes](lecture08/queries/indexes.sql) · [plan files](lecture08/docs/)
-- **Transactions, lecture 9: the last seat:** [README](lecture09/README.md) · [evidence](lecture09/docs/evidence.md) · [final function](lecture09/sql/book.sql) · [variants](lecture09/sql/variants/) · [transcript](lecture09/docs/experiments.txt)
+- **NoSQL, lecture 5 (week 40): journey-search document model:** [README](lecture05/README.md) · [search](lecture05/mongodb/journey_search.js) · [array bug](lecture05/README.md#3-a-query-that-looks-right-but-isnt) · [changing duplicated data](lecture05/README.md#4-updating-duplicated-data) · [the two models compared](lecture05/README.md#comparing-the-two-models)
+- **Key-value, lecture 6 (week 41): Redis cache:** [README](lecture06/README.md) · [cache-aside](lecture06/CacheLab/CachedJourneySearch.cs) · [cache key](lecture06/CacheLab/CacheKey.cs) · [a cancelled trip in the cache](lecture06/README.md#5-cancel-a-cached-departure) · [Redis stopped](lecture06/README.md#6-stop-redis) · [all output](lecture06/results.txt)
+- **Design optimization, lecture 7 (week 43): route overview:** [README](lecture07/README.md) · [design](lecture07/docs/design.md) · [measurements](lecture07/docs/evidence/lecture07/README.md) · [live query](lecture07/src/MobilityTicketing.Lecture07/Queries/LiveRouteOverviewQuery.cs) · [my tests](lecture07/tests/MobilityTicketing.Lecture07.Tests/StudentTests.cs)
+- **Query optimization, lecture 8 (week 44): departure search:** [README](lecture08/README.md) · [evidence and decision](lecture08/docs/evidence.md) · [query](lecture08/queries/candidate.sql) · [indexes](lecture08/queries/indexes.sql) · [plan files](lecture08/docs/)
+- **Transactions, lecture 9 (week 45): the last seat:** [README](lecture09/README.md) · [evidence](lecture09/docs/evidence.md) · [final function](lecture09/sql/book.sql) · [variants](lecture09/sql/variants/) · [transcript](lecture09/docs/experiments.txt)
 
 ## Two decisions worth discussing
 
