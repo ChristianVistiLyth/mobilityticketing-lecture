@@ -12,7 +12,7 @@ A live departure board, saved dispatch plans and booking, on the teacher's lectu
 | Plan storage | [03-read-model.sql](database/postgres/lecture07/03-read-model.sql), [Data/PublishedPlan.cs](src/MobilityTicketing.Lecture07/Data/PublishedPlan.cs), [Data/LectureDbContext.ReadModels.cs](src/MobilityTicketing.Lecture07/Data/LectureDbContext.ReadModels.cs) |
 | My tests | [tests/.../StudentTests.cs](tests/MobilityTicketing.Lecture07.Tests/StudentTests.cs) |
 
-The first commit in the pull request is the starter as it was, without its GitHub Actions workflow. My changes are the files above, plus `run_demo.sh` and the evidence. I left the rest of the starter alone.
+The first commit in [pull request #6](https://github.com/ChristianVistiLyth/mobilityticketing-lecture/pull/6) is the starter as it was, without its GitHub Actions workflow. My changes are the files above, plus `run_demo.sh` and the evidence. I left the rest of the starter alone.
 
 ## Run it
 

@@ -1,6 +1,6 @@
 # Results
 
-All output is from one run of [run_demo.sh](../../../run_demo.sh): [demo-output.txt](demo-output.txt). The SQL of every measured read is in [sql/](sql/), because `logs/` is not committed.
+All output is from one run of [run_demo.sh](../../../run_demo.sh): [demo-output.txt](demo-output.txt). The test results in [test-output.txt](test-output.txt) are from the test run, not from `run_demo.sh`. The SQL of every measured read is in [sql/](sql/), because `logs/` is not committed.
 
 ## Reads
 
@@ -42,7 +42,7 @@ FROM lab07.routes AS r
 ORDER BY r.id
 ```
 
-On the large fixture the plan is an `Index Only Scan using trips_route_window` per route, and the whole query runs in 41 ms (`EXPLAIN ANALYZE` in [demo-output.txt](demo-output.txt)).
+On the large fixture the plan is an `Index Only Scan using trips_route_window` per route, and the whole query runs in 41 ms (`EXPLAIN ANALYZE` in [demo-output.txt](demo-output.txt)). The plan still shows 50,017 heap fetches, so PostgreSQL also checked table pages, most likely because the table wasn't vacuumed yet after the large load.
 
 I also considered eager loading with `Include`, but I didn't build or measure it. My reasoning:
 - `Include(r => r.Trips)` is one query too, but it loads every trip of every route as entities (100,000 on the large fixture) and counts in C#.

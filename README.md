@@ -26,7 +26,7 @@ Week 39 was the CA1 hand-in. Week 42 was the autumn holiday. Weeks 46 and 47 are
 Requirements:  
 1. You need Docker Desktop and Git Bash on Windows.  
 2. These ports must be free: 5432 (Postgres), 27017 (MongoDB) and 6379 (Redis).  
-3. .NET SDK, version 8 or later.
+3. .NET SDK, version 8 or later. Lecture 6 targets .NET 8 and also runs on a newer .NET.
 
 
 Script for reset:
@@ -37,7 +37,7 @@ sh scripts/db-reset.sh 022    # stop after lecture 3
 sh scripts/db-reset.sh 000    # no migrations
 ```
 
-The script recreates the databases. Docker runs the `init/` files listed in `compose.yaml`, and the script then applies every `lectureNN/migrations/` file in number order and loads the lecture 5 MongoDB fixture. Redis starts empty. `docker compose stop` and `start` keep the data. `docker compose down` does not.
+The script recreates the databases. Docker runs the `init/` files listed in `compose.yaml`, and the script then applies every `lectureNN/migrations/` file in number order and loads the lecture 5 MongoDB fixture. Redis starts empty. `docker compose stop` and `start` keep the Postgres and MongoDB data, but not Redis, which runs without persistence. `docker compose down` removes the Postgres data. MongoDB keeps its data in the `mobility-mongo` volume until `down -v`, which the reset script runs.
 
 In Git Bash, run `export MSYS_NO_PATHCONV=1` before commands that pass a container path like `/scripts/...`. Otherwise Git Bash rewrites it as a Windows path.
 
@@ -62,11 +62,11 @@ Their READMEs have the rest. Each lecture is reset by its own `reset` command. L
 
 ## Where to find the work
 
-- **NoSQL, lecture 5 (week 40): journey-search document model:** [README](lecture05/README.md) · [search](lecture05/mongodb/journey_search.js) · [array bug](lecture05/README.md#3-a-query-that-looks-right-but-isnt) · [changing duplicated data](lecture05/README.md#4-updating-duplicated-data) · [the two models compared](lecture05/README.md#comparing-the-two-models)
-- **Key-value, lecture 6 (week 41): Redis cache:** [README](lecture06/README.md) · [cache-aside](lecture06/CacheLab/CachedJourneySearch.cs) · [cache key](lecture06/CacheLab/CacheKey.cs) · [a cancelled trip in the cache](lecture06/README.md#5-cancel-a-cached-departure) · [Redis stopped](lecture06/README.md#6-stop-redis) · [all output](lecture06/results.txt)
+- **NoSQL, lecture 5 (week 40): journey-search document model:** [README](lecture05/README.md) · [search](lecture05/mongodb/journey_search.js) · [test searches](lecture05/README.md#2-the-search) · [array bug](lecture05/README.md#3-a-query-that-looks-right-but-isnt) · [changing duplicated data](lecture05/README.md#4-updating-duplicated-data) · [the two models compared](lecture05/README.md#comparing-the-two-models)
+- **Key-value, lecture 6 (week 41): Redis cache:** [README](lecture06/README.md) · [cache-aside](lecture06/CacheLab/CachedJourneySearch.cs) · [cache key](lecture06/CacheLab/CacheKey.cs) · [tests A-D](lecture06/README.md#4-tests-a-d) · [a cancelled trip in the cache](lecture06/README.md#5-cancel-a-cached-departure) · [Redis stopped](lecture06/README.md#6-stop-redis) · [all output](lecture06/results.txt)
 - **Design optimization, lecture 7 (week 43): route overview:** [README](lecture07/README.md) · [design](lecture07/docs/design.md) · [measurements](lecture07/docs/evidence/lecture07/README.md) · [live query](lecture07/src/MobilityTicketing.Lecture07/Queries/LiveRouteOverviewQuery.cs) · [my tests](lecture07/tests/MobilityTicketing.Lecture07.Tests/StudentTests.cs)
-- **Query optimization, lecture 8 (week 44): departure search:** [README](lecture08/README.md) · [evidence and decision](lecture08/docs/evidence.md) · [query](lecture08/queries/candidate.sql) · [indexes](lecture08/queries/indexes.sql) · [plan files](lecture08/docs/)
-- **Transactions, lecture 9 (week 45): the last seat:** [README](lecture09/README.md) · [evidence](lecture09/docs/evidence.md) · [final function](lecture09/sql/book.sql) · [variants](lecture09/sql/variants/) · [transcript](lecture09/docs/experiments.txt)
+- **Query optimization, lecture 8 (week 44): departure search:** [README](lecture08/README.md) · [evidence and decision](lecture08/docs/evidence.md) · [query](lecture08/queries/candidate.sql) · [indexes](lecture08/queries/indexes.sql) · [result check](lecture08/run.sh) · [plan files](lecture08/docs/)
+- **Transactions, lecture 9 (week 45): the last seat:** [README](lecture09/README.md) · [evidence](lecture09/docs/evidence.md) · [final function](lecture09/sql/book.sql) · [single-session check](lecture09/sql/check.sql) and [its output](lecture09/docs/check.txt) · [variants](lecture09/sql/variants/) · [transcript](lecture09/docs/experiments.txt)
 
 ## Two decisions worth discussing
 
@@ -80,6 +80,8 @@ where id = ... and status = 'Scheduled' and reserved_seats < capacity
 ```
 
 The booking row is only inserted if that update changed a row. A unique `request_id`, and a savepoint around the update and insert, make a retried request get its original booking back.
+
+**The invariant.** For every trip, `reserved_seats` equals the number of bookings and is never above `capacity`. The seat and the booking are written in the same transaction, and the update only adds a seat while one is free.
 
 **The alternatives.** Lock first and then read and decide: a row lock, a table lock or an advisory lock. Or an optimistic check that the count is still the one I read.
 
@@ -107,7 +109,7 @@ sequenceDiagram
     Note over A,B: 2 bookings, but the counter says 1
 ```
 
-Then my function, where the update decides (experiment 2a):
+Then the conditional update that my final function uses, where the update decides (experiment 2a):
 
 ```mermaid
 sequenceDiagram
@@ -177,16 +179,16 @@ flowchart TB
     class a1,a3 skipped
 ```
 
-A buffer is one 8 kB page that PostgreSQL read. For R-0 the right side looks the same, only with more grey around it: 0.19 ms and 24 buffers.
+A buffer is one 8 kB page that PostgreSQL read. For R-0 the After side looks the same, only with more grey around it: 0.19 ms and 24 buffers.
 
 **Evidence** ([evidence.md](lecture08/docs/evidence.md)):
 - **Faster on both routes:**
   - R-7 went from 60.7 ms to 0.17 ms (median of 5).
   - R-0, the busy route, went from 39.5 ms to 0.19 ms.
-  - Buffers fell from 1007 to 23 and 24.
+  - Buffers fell from 1,007 to 23 and 24.
 - **The route-only index wasn't enough.** It still read all 1,001 pages and sorted for R-7, and PostgreSQL didn't use it at all for R-0.
 - **The AI second opinion agreed.** It suggested the same index, and without `id` I got an Incremental Sort.
-- **The cost:** the index is 4.4 MB against 832 kB, and rescheduling or cancelling a trip now has to update it ([keep or remove](lecture08/docs/evidence.md#keep-or-remove)).
+- **The cost:** the index is 4408 kB against 832 kB, and rescheduling or cancelling a trip now has to update it ([keep or remove](lecture08/docs/evidence.md#keep-or-remove)).
 
 ## One limitation or open question
 
@@ -235,4 +237,4 @@ sequenceDiagram
 
 **What is still open.**
 - **The copies are still behind for a moment.** Until the worker has run, search shows the cancelled trip. That delay is what I would measure: cancel a trip and time how long search keeps showing it, with the worker running and with it stopped.
-- **An old result can come back.** A search that read MongoDB just before the update can write the old result to Redis just after the `DEL` ([section 5](lecture06/README.md#5-cancel-a-cached-departure)). The outbox doesn't fix that. A short expiry limits how long it lasts. In lecture 6 I chose 60 seconds for search results.
+- **An old result can come back.** A search that read MongoDB just before the update can write the old result to Redis just after the `DEL` ([section 5](lecture06/README.md#5-cancel-a-cached-departure)). The outbox doesn't fix that. A short expiry limits how long it lasts. The lab used 20 seconds, and in lecture 6 I proposed 60 seconds for search results outside the lab.

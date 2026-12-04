@@ -31,7 +31,7 @@ Each experiment starts from a fresh fixture. The supplied single-session checks 
 | 4c | READ COMMITTED | As 4b, but A rolls back | B, on `Lock:transactionid` | None. B: `UPDATE 1` | T-LAST: 1 / 1 (B) |
 | 5 RR | REPEATABLE READ | Unsafe read and write. Both read 0, A writes and commits, B writes | Nobody | B: `40001` could not serialize access due to concurrent update. Retry: read 1, no seat, no booking | T-LAST: 1 / 1 (A) |
 | 5 SER | SERIALIZABLE | Same as 5 RR | Nobody | B: `40001`, same message. Retry: no seat | T-LAST: 1 / 1 (A) |
-| 6a | autocommit | Final function: book, then replay the same request on the now full trip | Nobody | None. Both calls return id 1 | T-LAST: 1 / 1 |
+| 6a | READ COMMITTED | Final function: book and commit, then replay the same request on the now full trip (the replay in autocommit) | Nobody | None. Both calls return id 1 | T-LAST: 1 / 1 |
 | 6b | READ COMMITTED | Final function: the same request in A and B, A commits | B, on `Lock:transactionid` | None. B returns **id 1**, A's booking | T-TWO: 1 / 1 |
 | 6c | READ COMMITTED | As 6b, but A rolls back | B, on `Lock:transactionid` | None. B returns id 2 | T-TWO: 1 / 1 (B) |
 | 6d | autocommit | Final function: book `reuse-1`, then reuse it for another passenger and for another trip | Nobody | `LS004` twice | T-TWO: 1 / 1, T-OTHER: 0 / 0 |
@@ -47,7 +47,7 @@ My own SQLSTATEs from the functions:
 | `LS002` | cancelled |
 | `LS003` | missing trip |
 | `LS004` | request ID already used for another passenger or trip |
-| `LS005` | optimistic check failed (variant 6) |
+| `LS005` | optimistic check failed (variant 6). Experiments 4a-4c ran the same check as plain SQL in the two sessions, so this code doesn't appear in the transcript |
 | `22023` | blank input |
 
 ## 1. The double booking
@@ -179,7 +179,7 @@ The final function uses the **conditional update**, plus the **unique request ID
 - The capacity decision is one statement.
 - The row lock lasts only from that update to commit.
 - Other trips are never blocked, unlike the table lock.
-- It doesn't depend on every code path following a convention, unlike the advisory lock.
+- The check is inside the write itself, so there is no separate lock to remember first, unlike the advisory lock. It still only protects bookings that go through it: a writer that ignores the `WHERE` condition could still create too many bookings, as the rogue experiment in section 3 shows.
 - It doesn't fail when a seat is still free, unlike the optimistic check.
 
 The variants I decided against are kept in [sql/variants/](../sql/variants/).

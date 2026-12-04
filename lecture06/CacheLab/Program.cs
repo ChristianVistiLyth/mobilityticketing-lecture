@@ -1,12 +1,13 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using StackExchange.Redis;
 
 // dotnet run --project lecture06/CacheLab -- <command> [--ttl seconds] [--delay ms]
 //
 //   morning | evening                 cached search, CPH Norreport to Airport on 2026-10-02, 06-07 or 18-19 UTC
-//   search FROM TO START END          cached search for any stop pair and UTC window in CPH
+//   search FROM TO START END          cached search for any stop pair in CPH, START and END with Z or an offset
 //   uncached morning|evening          MongoDB only, no Redis
 //   key morning|evening               print the cache key only
 //   incomplete-key                    section 2: the key without the time window
@@ -16,8 +17,8 @@ using StackExchange.Redis;
 // Exit codes: 0 ok, 1 search error, 2 bad input.
 
 var args_ = args.ToList();
-var ttl = TimeSpan.FromSeconds(ReadOption("--ttl", 20));
-var delay = ReadOption("--delay", 0);
+var ttl = TimeSpan.FromSeconds(ReadOption("--ttl", 20, min: 1));
+var delay = ReadOption("--delay", 0, min: 0);
 var command = args_.FirstOrDefault() ?? "morning";
 
 var morning = Request("STOP-NORREPORT", "STOP-AIRPORT", "2026-10-02T06:00:00Z", "2026-10-02T07:00:00Z");
@@ -183,9 +184,19 @@ async Task<ConnectionMultiplexer> ConnectRedis()
 }
 
 SearchRequest Request(string from, string to, string start, string end) =>
-    new("CPH", from, to,
-        DateTimeOffset.Parse(start, CultureInfo.InvariantCulture),
-        DateTimeOffset.Parse(end, CultureInfo.InvariantCulture));
+    new("CPH", from, to, ParseTime(start), ParseTime(end));
+
+// A time must have Z or an offset. Without one, .NET reads it as this computer's local time,
+// and the search would quietly use another window than the one typed.
+static DateTimeOffset ParseTime(string text)
+{
+    if (!Regex.IsMatch(text, @"(Z|[+-]\d\d:\d\d)$", RegexOptions.IgnoreCase)
+        || !DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
+    {
+        throw new ArgumentException($"'{text}' must be a time with Z or an offset, for example 2026-10-02T06:00:00Z.");
+    }
+    return value;
+}
 
 static string TripIds(List<Journey> items) => JsonSerializer.Serialize(items.Select(i => i.TripId));
 
@@ -210,11 +221,16 @@ static string FirstLine(string text)
     return end > 0 ? line[..(end + 1)] : line;
 }
 
-int ReadOption(string name, int fallback)
+// Redis rejects an expiry of 0, so --ttl must be at least 1 second.
+int ReadOption(string name, int fallback, int min)
 {
     var index = args_.IndexOf(name);
     if (index < 0 || index + 1 >= args_.Count) return fallback;
-    var value = int.Parse(args_[index + 1], CultureInfo.InvariantCulture);
+    if (!int.TryParse(args_[index + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < min)
+    {
+        Console.WriteLine($"invalid option: {name} needs a whole number of at least {min}");
+        Environment.Exit(2);
+    }
     args_.RemoveRange(index, 2);
     return value;
 }

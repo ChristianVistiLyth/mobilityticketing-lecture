@@ -11,7 +11,7 @@ Two passengers try to book the last seat at the same time. The teacher's lecture
 | The two-session script | [experiments/sessions.sh](experiments/sessions.sh), [experiments/run_all.sh](experiments/run_all.sh) |
 | Supplied checks, passing | [docs/check.txt](docs/check.txt) |
 
-The first commit in the pull request is the starter as it was. I changed `sql/book.sql` and `docs/evidence.md` and replaced this README. The variants, `experiments/` and the output files are new. `database/setup.sql`, `run.sh` and the supplied SQL scripts are unchanged.
+The first commit in [pull request #10](https://github.com/ChristianVistiLyth/mobilityticketing-lecture/pull/10) is the starter as it was. I changed `sql/book.sql` and `docs/evidence.md` and replaced this README. The variants, `experiments/` and the output files are new. `database/setup.sql`, `run.sh` and the supplied SQL scripts are unchanged.
 
 ## Run it
 
@@ -31,6 +31,13 @@ docker compose exec -T postgres bash /lab/experiments/run_all.sh
 docker compose exec postgres psql -X -U mobility -d mobility_l09 -v ON_ERROR_STOP=1 -v VERBOSITY=verbose
 ```
 
+To load one of the variants instead of the final function, and to go back to `sql/book.sql` afterwards:
+
+```bash
+docker compose exec -T postgres psql -X -U mobility -d mobility_l09 -f /lab/sql/variants/02-conditional.sql
+docker compose exec -T postgres bash /lab/run.sh load
+```
+
 ## In short
 
 - **Read, decide, write lets both passengers through.** At READ COMMITTED it gave 2 bookings and a counter of 1, and BEGIN/COMMIT and the CHECK didn't stop it.
@@ -38,5 +45,5 @@ docker compose exec postgres psql -X -U mobility -d mobility_l09 -v ON_ERROR_STO
 - **Retries are safe.** A unique request ID plus a savepoint means a retried request gets its original booking. The AI review found a case where it didn't: a concurrent retry of the request that took the last seat. My test confirmed it and the fix works.
 - **I didn't choose the other approaches:**
   - table lock, because it blocks other trips,
-  - advisory lock, because it only protects code that uses it,
+  - advisory lock, because it is a separate step that every booking path has to remember before it reads. The conditional update has the check inside the write itself,
   - optimistic check, because it fails even when a seat is free.

@@ -25,11 +25,11 @@ COMMANDS (DatabaseSession.WriteAsync = one transaction each)
 
 **B: Keep a current-summary table**, with one row per route and the count and next departure, updated by every cancellation and trip change.
 
-I chose A. The board can be asked for any window up to 24 hours, down to the microsecond, so B would need a summary per possible window, or it would only work for one fixed window. A cancellation in B has to update the summary in the same transaction as the trip, or the two drift apart, like the trigger table in lecture 3. In A a cancellation only changes `trips.status`, and the next read shows it. The cost is that A reads trips on every request, but the existing index `trips_route_window` (route, departure, status) covers it: 41 ms for 200 routes and 100,000 trips, in one statement.
+I chose A. The board can be asked for any window up to 24 hours, down to the microsecond, so B would need a summary per possible window, or it would only work for one fixed window. A cancellation in B has to update the summary in the same transaction as the trip, or the two drift apart, like the trigger table in lecture 3. In A, a cancellation only changes `trips.status`, and the next read shows it. The cost is that A reads trips on every request, but the existing index `trips_route_window` on (route, departure), with status included, covers it: 41 ms for 200 routes and 100,000 trips, in one statement.
 
 A published plan is different, because it has to keep the values it showed. So publishing copies the rows into `published_plans` and `published_plan_rows`. Those rows don't reference routes or trips, so a rename or cancellation can't change them. A new plan ID captures the new values.
 
-What the check sequence shows. `morning` was published before I cancelled T102 and renamed R1:
+The check sequence shows it. `morning` was published before I cancelled T102 and renamed R1:
 
 ```mermaid
 flowchart LR
@@ -51,4 +51,4 @@ flowchart LR
   - The advisory lock on the plan ID makes retries wait.
   - The same ID with the same window returns `AlreadyPublished` and writes nothing. The same ID with another window throws `SnapshotConflictException`.
   - The live query runs inside the same transaction, then the header and rows are inserted and the hook runs before commit. If anything fails, nothing is saved.
-- **Times** (receipts, publication, windows) are cut to whole microseconds before they are saved, because PostgreSQL stores microseconds. The value we return is then the same as the value read back on a retry.
+- **Times** of receipts and publications are cut to whole microseconds before they are saved, because PostgreSQL stores microseconds. The value we return is then the same as the value read back on a retry. A window with a finer time than a microsecond is rejected instead (`TimeWindow.Validate`).
