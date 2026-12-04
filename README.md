@@ -11,7 +11,7 @@ Database work for the MobilityTicketing lectures. Everything for one lecture is 
 
 Requirements:  
 1. You need Docker Desktop and Git Bash on Windows.  
-2. Free these ports: 5432 (Postgres), 27017 (MongoDB) and 6379 (Redis) must be free.  
+2. These ports must be free: 5432 (Postgres), 27017 (MongoDB) and 6379 (Redis).  
 3. .NET SDK, version 8 or later.
 
 
