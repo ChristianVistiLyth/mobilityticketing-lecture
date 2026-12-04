@@ -195,31 +195,44 @@ A buffer is one 8 kB page that PostgreSQL read. For R-0 the right side looks the
 - Redis only forgets on expiry or a `DEL`. In lecture 6 a passenger was shown a cancelled trip from Redis until I deleted the key ([section 5](lecture06/README.md#5-cancel-a-cached-departure)).
 - A booking is still safe, because Postgres decides (lecture 9). But search can show a trip that can't be booked.
 
-How it looks now:
+**How it looks now.** One cancelled trip, step by step. Redis caches what MongoDB returns, and MongoDB is a copy of Postgres:
 
 ```mermaid
-flowchart LR
-    P(["Passenger"])
-    R[("Redis<br/>search cache, lecture 6")]
-    M[("MongoDB<br/>journey_search_by_trip, lecture 5")]
-    PG[("Postgres<br/>source of truth")]
-    P -->|"search, Redis first"| R
-    P -->|"on a miss"| M
-    P ==>|"book, lecture 9"| PG
-    PG -.-|"nothing keeps them in step"| M
+sequenceDiagram
+    participant PG as Postgres
+    participant M as MongoDB
+    participant R as Redis
+    participant A as Passenger's app
+    Note over PG: Trip T is cancelled
+    Note over M,R: Nothing tells them.<br/>Both still show trip T
+    A->>R: search
+    R-->>A: hit, trip T
+    A->>PG: book trip T
+    PG-->>A: rejected, LS002 cancelled
 ```
 
-What I would try instead:
+**What I would try instead: an outbox.** The cancellation and an outbox row are written in the same Postgres transaction. If it commits, both are saved. If it fails, neither is. A small worker reads the outbox, updates MongoDB and deletes the matching Redis keys. The same cancelled trip:
 
 ```mermaid
-flowchart LR
-    C["Timetable change,<br/>for example a cancellation"] --> TX["One Postgres transaction:<br/>update trips + insert an outbox row"]
-    TX --> W["Worker reads the outbox"]
-    W --> M[("MongoDB:<br/>update every copy")]
-    W --> R[("Redis:<br/>DEL the matching keys")]
+sequenceDiagram
+    participant PG as Postgres
+    participant W as Worker
+    participant M as MongoDB
+    participant R as Redis
+    participant A as Passenger's app
+    Note over PG: One transaction,<br/>cancel trip T and<br/>insert an outbox row
+    Note over PG,W: Until the worker runs,<br/>search still shows trip T
+    W->>PG: read new outbox rows
+    PG-->>W: trip T cancelled
+    W->>M: update every copy of trip T
+    W->>R: DEL the matching keys
+    A->>R: search
+    R-->>A: miss
+    A->>M: search
+    M-->>A: no trip T
+    A->>R: SET the new result
 ```
 
-**What I would check next.**
-1. Write every timetable change to an outbox table in the same Postgres transaction as the change.
-2. Let a small worker apply it to MongoDB and delete the matching Redis keys.
-3. Cancel a trip and measure how long search keeps showing it, both with the worker running and with it stopped.
+**What is still open.**
+- **The copies are still behind for a moment.** Until the worker has run, search shows the cancelled trip. That delay is what I would measure: cancel a trip and time how long search keeps showing it, with the worker running and with it stopped.
+- **An old result can come back.** A search that read MongoDB just before the update can write the old result to Redis just after the `DEL` ([section 5](lecture06/README.md#5-cancel-a-cached-departure)). The outbox doesn't fix that. A short expiry limits how long it lasts. In lecture 6 I chose 60 seconds for search results.
