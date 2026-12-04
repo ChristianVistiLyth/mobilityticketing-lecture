@@ -13,7 +13,7 @@ Postgres is still the source of truth for routes, trips, products and tickets. I
 | Document growth | [mongodb/growth.js](mongodb/growth.js) |
 | One document per departure: build, and compare with the first model | [mongodb/build_by_trip.js](mongodb/build_by_trip.js), [mongodb/alternative.js](mongodb/alternative.js) |
 
-The first commit in the pull request is the teacher's starter as it was. The `.example` templates became the scripts above. `journey_search.js` and `build_by_trip.js` are new.
+The first commit in [pull request #2](https://github.com/ChristianVistiLyth/mobilityticketing-lecture/pull/2) is the teacher's starter as it was. The `.example` templates became the scripts above. `journey_search.js` and `build_by_trip.js` are new.
 
 ## Reproduce
 

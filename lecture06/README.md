@@ -12,24 +12,24 @@ I put Redis in front of the journey search from lecture 5. The search reads from
 | Runs every experiment in order | [run_experiments.sh](run_experiments.sh) |
 | Output of one full run | [results.txt](results.txt) |
 
-The first commit in the pull request is the teacher's starter: `CacheLab.csproj`, the original `MongoJourneySearch.cs` and the original `Program.cs`. The rest is mine. The package versions are in the project file (`MongoDB.Driver` 3.12.0, `StackExchange.Redis` 3.3.1, .NET 8).
+The first commit in [pull request #4](https://github.com/ChristianVistiLyth/mobilityticketing-lecture/pull/4) is the teacher's starter: `CacheLab.csproj`, the original `MongoJourneySearch.cs` and the original `Program.cs`. The rest is mine. The package versions are in the project file (`MongoDB.Driver` 3.12.0, `StackExchange.Redis` 3.3.1, .NET 8).
 
 ## Reproduce
 
-You need Docker Desktop and a .NET SDK (8 or later).
+You need Docker Desktop and a .NET SDK, version 8 or later. The program targets .NET 8, and it runs on a newer .NET if 8 isn't installed.
 
 ```bash
 sh lecture06/run_experiments.sh
 ```
 
-It takes almost two minutes, mostly because section 1 waits 20 seconds for a key to expire. It stops and starts Redis and MongoDB on the way, and ends with both running and a fresh fixture. One search on its own:
+It takes about two minutes, mostly because section 1 waits 20 seconds for a key to expire. It stops and starts Redis and MongoDB on the way, and ends with both running and a fresh fixture. One search on its own:
 
 ```bash
 docker compose up -d --wait mongo redis
 dotnet run --project lecture06/CacheLab -- morning
 ```
 
-The other commands are `evening`, `search FROM TO START END`, `uncached morning`, `key morning`, `incomplete-key`, `keys` and `concurrent`, plus `--ttl seconds` and `--delay ms`.
+The other commands are `evening`, `search FROM TO START END` (times with `Z` or an offset, for example `2026-10-02T06:00:00Z`), `uncached morning`, `key morning`, `incomplete-key`, `keys` and `concurrent`, plus `--ttl seconds` and `--delay ms`.
 
 ## 1. Redis and last week's search
 
@@ -123,7 +123,7 @@ Failures:
 | D, `schemaVersion: 1` | morning | MongoDB (invalid) | `LAB05-T-OK` | 1 | 115 ms |
 | D, JSON without `items` | morning | MongoDB (invalid) | `LAB05-T-OK` | 1 | 120 ms |
 
-After test C the key had a new expiry (`TTL 20`). After test D the bad value was replaced by a valid one (`{"schemaVersion":2,...`). The times are for the search only. Starting the program and connecting adds about 300-600 ms. All outputs are in [results.txt](results.txt).
+After test C the key had a new expiry (`TTL 20`). After test D the bad value was replaced by a valid one (`{"schemaVersion":2,...`). The times are for the search only. Starting the program and connecting adds about 230-800 ms. All outputs are in [results.txt](results.txt).
 
 ## 5. Cancel a cached departure
 
@@ -158,7 +158,7 @@ sequenceDiagram
 ```
 
 - **What the passenger saw.** Before I deleted the key, the passenger was shown a trip that was already cancelled, and could go to the platform for nothing. After the delete the search went to MongoDB and returned `[]`. Deleting a cached value that should no longer be used is cache invalidation.
-- **If MongoDB hadn't got the cancellation yet.** Deleting the Redis key would not help. The next miss would read the old data from MongoDB and put it back in Redis for another 20 seconds. Invalidation only works in the right order: first the source is updated (Postgres, then the MongoDB copy), then the Redis key is deleted.
+- **If MongoDB hadn't got the cancellation yet.** Deleting the Redis key would not help. The next miss would read the old data from MongoDB and put it back in Redis for another full expiry (20 seconds by default, 5 minutes in this test). Invalidation only works in the right order: first the source is updated (Postgres, then the MongoDB copy), then the Redis key is deleted.
 - **An in-progress search can write the old result back.** A search can read MongoDB just before the cancellation lands and write to Redis just after my `DEL`. Then the stale result is cached again, and nothing deletes it until it expires. The delete didn't fail, it just happened between that search's read and its write. I haven't fixed this. A short expiry limits how long it can last.
 
 ## 6. Stop Redis

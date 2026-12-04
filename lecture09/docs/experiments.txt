@@ -101,7 +101,7 @@ B| ROLLBACK
 (1 row)
 
 
-################ 1c. The same write when each statement commits on its own (no BEGIN in B)
+################ 1c. The same write when each statement commits on its own (no BEGIN in A or B)
 (fresh fixture, lab09.book = sql/book.sql)
 A> \set trip_id T-LAST
 A> \set request_id auto-A

@@ -45,7 +45,7 @@ COMMIT;'
 close_sessions
 inspect
 
-experiment "1c. The same write when each statement commits on its own (no BEGIN in B)"
+experiment "1c. The same write when each statement commits on its own (no BEGIN in A or B)"
 fresh
 open_sessions
 step A "$(unsafe_vars A auto-A passenger-A T-LAST)

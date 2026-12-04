@@ -1,6 +1,6 @@
 # Query optimization notes
 
-Every number is from the plan files in this folder. Each `measure` is one warm-up and five `EXPLAIN (ANALYZE, BUFFERS)` runs. I sorted the five `Execution Time` values and took the middle one as the median, and the smallest and largest as the range. The buffers are from the top node of the first measured run. There were no `shared read` buffers, because everything was in PostgreSQL's cache.
+Every number is from the plan files in this folder. Each `measure` is one warm-up and five `EXPLAIN (ANALYZE, BUFFERS)` runs. I sorted the five `Execution Time` values and took the middle one as the median, and the smallest and largest as the range. The buffers are from the top node of the first measured run. In these runs there were no `shared read` buffers, because everything was in PostgreSQL's cache.
 
 | Route | Query / active index | Median ms | Range ms | Scan / filter / sort observation | Top-node shared hit / read buffers | Check passes? |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ Plan files:
 
 The timings move with whatever else my machine is doing. R-0's rewrite and route-only rows have the same plan, so the difference in their medians is noise, and the route-only range goes up to 70 ms. That is why I compare the plans and the buffers as well as the times.
 
-**What I predicted before changing anything.** The baseline reads all 1,001 pages, throws away 99.97% of the rows and sorts the rest. It can't use an index on the departure because it wraps the column in a date conversion. My prediction: rewriting the date as a range makes an index on the departure usable, and an index in the same order as the `ORDER BY` removes both the filter and the sort, so `LIMIT 20` can stop early. That held.
+**What I predicted before changing anything.** The baseline reads all 1,001 pages, throws away 99.97% of the rows for R-7 and sorts the rest. It can't use an index on the departure because it wraps the column in a date conversion. My prediction: rewriting the date as a range makes an index on the departure usable, and an index in the same order as the `ORDER BY` removes both the filter and the sort, so `LIMIT 20` can stop early. That held.
 
 ## Keep or remove?
 
@@ -48,7 +48,7 @@ The timings move with whatever else my machine is doing. R-0's rewrite and route
 
 ### AI second opinion
 
-I used **Claude Opus 5.5 (`claude-opus-5-5`)**, run as a separate Claude Code sub-agent that only got the prompt below. It didn't see my index or my measurements.
+I used **Claude Opus 5.5 (`claude-opus-5-5`)**, run as a separate Claude Code sub-agent that only got the prompt below. It didn't see my index or its measurements.
 
 **My prompt** (the full baseline plan was included, shortened here):
 
